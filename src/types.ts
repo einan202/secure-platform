@@ -8,6 +8,7 @@ export interface SecurityEvent {
   assetIp: string;
   sourceIp: string;
   tags: string[];
+  userId?: string; // owner; not part of the API contract's responses
 }
 
 export interface User {
