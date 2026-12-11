@@ -1,0 +1,115 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env, see .env.example}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env, see .env.example}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/setup-env.sh}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  # Applies POSTGRES_PASSWORD from .env to an existing database, so changing it does not lock the API out.
+  db-sync:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: /var/run/postgresql # local connection inside Docker, no password needed
+      PGUSER: ${POSTGRES_USER}
+      PGDATABASE: ${POSTGRES_DB}
+      NEW_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-socket:/var/run/postgresql
+    command:
+      - sh
+      - -c
+      - |
+        psql -q -v ON_ERROR_STOP=1 -v u="$$PGUSER" -v p="$$NEW_PASSWORD" <<'SQL' && exit 0
+        ALTER ROLE :"u" PASSWORD :'p';
+        SQL
+        echo "POSTGRES_USER or POSTGRES_DB in .env does not match the existing database. Restore the old values."
+        exit 1
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
+    environment: &backend-env
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET:?run ./scripts/setup-env.sh}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8088,http://localhost:5173}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?run ./scripts/setup-env.sh}
+      SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?run ./scripts/setup-env.sh}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?run ./scripts/setup-env.sh}
+      ENABLE_DOCS: ${ENABLE_DOCS:-false}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_IP_MAX_ATTEMPTS: ${LOGIN_IP_MAX_ATTEMPTS:-30}
+      LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-300}
+    depends_on:
+      db-sync:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/3001"] # is the API port open
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+    environment:
+      API_URL: ${VITE_API_URL:-http://localhost:3001} # allowed by the Content-Security-Policy
+      FRONTEND_PORT: ${FRONTEND_PORT:-8088}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8088}:80"
+      - "127.0.0.1:${BACKEND_PORT:-3001}:3001" # the API, through nginx
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Run with: docker compose run --rm --build backend-tests
+  backend-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Real HTTP calls to the running backend: docker compose run --rm --build live-tests
+  live-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    command: ["pytest", "tests/live", "-v", "-p", "no:cacheprovider"]
+    environment:
+      <<: *backend-env
+      API_URL: http://frontend:3001 # through nginx, like the browser
+      LIVE_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      frontend:
+        condition: service_started
+
+volumes:
+  db-data:
+  db-socket:

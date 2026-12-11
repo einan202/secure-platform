@@ -1,0 +1,77 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from . import auth, events, users
+from .config import get_settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("penguwave")
+
+
+def error(status: int, message: str, headers=None) -> JSONResponse:
+    return JSONResponse({"error": message}, status_code=status, headers=headers)
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    docs = settings.enable_docs
+    app = FastAPI(
+        title="PenguWave API",
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"  # responses hold tokens and security data
+        if not docs:  # the interactive docs need scripts from a CDN
+            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        return response
+
+    @app.exception_handler(HTTPException)
+    def http_error(_: Request, exc: HTTPException):
+        return error(exc.status_code, exc.detail, exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    def validation_error(_: Request, exc: RequestValidationError):
+        # Field name and reason only: the rejected value may be a password.
+        first = exc.errors()[0]
+        field = ".".join(str(part) for part in first["loc"][1:] if isinstance(part, str))
+        message = first["msg"].removeprefix("Value error, ")
+        # Our own checks already read as sentences; the others need the field name.
+        if first["type"] == "value_error" or not field:
+            return error(400, message)
+        return error(400, f"{field}: {message}")
+
+    @app.exception_handler(Exception)
+    def unexpected_error(_: Request, exc: Exception):
+        log.error("unhandled error", exc_info=exc)
+        return error(500, "Server error")
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    app.include_router(auth.router)
+    app.include_router(users.router)
+    app.include_router(events.router)
+    return app
+
+
+app = create_app()

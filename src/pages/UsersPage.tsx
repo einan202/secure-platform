@@ -1,42 +1,59 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createUser, deleteUser, getUsers, updateUser } from "../api";
 import { User } from "../types";
 
 export default function UsersPage() {
-  // TODO: add role check before rendering
-  // if (user.role !== 'admin') return null;
+  const [users, setUsers] = useState<User[]>([]);
+  const [error, setError] = useState("");
+  // The user whose deletion is waiting for a second click. Only one at a time.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  const [users, setUsers] = useState<User[]>([
-    { id: "1", email: "admin@penguwave.io", role: "admin", status: "active", password: "admin123" },
-    { id: "2", email: "analyst@penguwave.io", role: "analyst", status: "active", password: "pass456" },
-    { id: "3", email: "viewer@penguwave.io", role: "viewer", status: "disabled", password: "view789" },
-  ]);
+  const reload = () => getUsers().then(setUsers).catch((err: Error) => setError(err.message));
+
+  useEffect(() => {
+    reload();
+  }, []);
 
   const [showForm, setShowForm] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState("analyst");
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEmail || !newPassword) return;
-
-    const newUser: User = {
-      id: String(Date.now()),
-      email: newEmail,
-      role: newRole,
-      status: "active",
-      password: newPassword,
-    };
-
-    setUsers([...users, newUser]);
-    setNewEmail("");
-    setNewPassword("");
-    setNewRole("analyst");
-    setShowForm(false);
+    setError("");
+    try {
+      await createUser({ email: newEmail, password: newPassword, role: newRole });
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("analyst");
+      setShowForm(false);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    // Re-read in every case: after a timeout the user may or may not exist.
+    await reload();
   };
 
-  const handleDelete = (id: string) => {
-    setUsers(users.filter((u) => u.id !== id));
+  const handleUpdate = async (id: string, changes: { role?: string; status?: string }) => {
+    setError("");
+    try {
+      await updateUser(id, changes);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    await reload();
+  };
+
+  const handleDelete = async (id: string) => {
+    setConfirmingId(null);
+    setError("");
+    try {
+      await deleteUser(id);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    await reload();
   };
 
   return (
@@ -47,6 +64,8 @@ export default function UsersPage() {
           {showForm ? "Cancel" : "Add User"}
         </button>
       </div>
+
+      {error && <p role="alert" style={{ color: "red", marginBottom: 12 }}>{error}</p>}
 
       {showForm && (
         <div style={{ border: "1px solid #ddd", padding: 16, marginBottom: 20, background: "#fafafa" }}>
@@ -63,14 +82,18 @@ export default function UsersPage() {
               />
             </div>
             <div style={{ marginBottom: 8 }}>
-              <label>Password</label>
+              <label>Temporary password</label>
               <input
-                type="text"
+                type="password"
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="password"
                 required
               />
+              <small>At least 8 characters with lowercase, uppercase, number and special character.</small>
             </div>
             <div style={{ marginBottom: 12 }}>
               <label>Role</label>
@@ -93,7 +116,6 @@ export default function UsersPage() {
             <th>Email</th>
             <th>Role</th>
             <th>Status</th>
-            <th>Password</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -101,24 +123,47 @@ export default function UsersPage() {
           {users.map((user) => (
             <tr key={user.id}>
               <td>{user.email}</td>
-              <td>{user.role}</td>
+              <td>
+                <select
+                  aria-label={`Role of ${user.email}`}
+                  value={user.role}
+                  onChange={(e) => handleUpdate(user.id, { role: e.target.value })}
+                >
+                  <option value="admin">admin</option>
+                  <option value="analyst">analyst</option>
+                  <option value="viewer">viewer</option>
+                </select>
+              </td>
               <td>
                 <span style={{ color: user.status === "active" ? "green" : "#999" }}>
                   {user.status}
-                </span>
-              </td>
-              <td style={{ fontFamily: "monospace", fontSize: 13 }}>{user.password}</td>
-              <td>
-                <a
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleDelete(user.id);
-                  }}
-                  style={{ color: "red" }}
+                </span>{" "}
+                <button
+                  onClick={() => handleUpdate(user.id, { status: user.status === "active" ? "disabled" : "active" })}
                 >
-                  Delete
-                </a>
+                  {user.status === "active" ? "Disable" : "Enable"}
+                </button>
+              </td>
+              <td>
+                {confirmingId === user.id ? (
+                  <span role="group" aria-label={`Confirm deleting ${user.email}`}>
+                    <span style={{ marginRight: 8 }}>Delete this user?</span>
+                    <button onClick={() => handleDelete(user.id)} style={{ color: "red", marginRight: 6 }}>
+                      Yes, delete
+                    </button>
+                    <button onClick={() => setConfirmingId(null)} autoFocus>
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    aria-label={`Delete ${user.email}`}
+                    onClick={() => setConfirmingId(user.id)}
+                    style={{ color: "red" }}
+                  >
+                    Delete
+                  </button>
+                )}
               </td>
             </tr>
           ))}

@@ -1,0 +1,94 @@
+# Decisions
+
+| Decision | Reason |
+|---|---|
+| FastAPI + PostgreSQL, existing React + Vite frontend | Chosen stack; request validation built in |
+| Proof of concept follows `docs/api_contract.md` first | Working app early, hardening after |
+| Bearer JWT for the proof of concept, session cookies later | Quick start; cookies allow revocation and hide the token from scripts |
+| Users see their own events, admins see all | Assignment: no access to other users' data |
+| Viewers get no IP addresses, raw event data or download; admins and analysts do | Viewers need the picture, not the network details |
+| IPs are removed by the API; hiding raw data and download is done in the frontend | A viewer must not obtain IPs by calling the API; the other two only change how permitted data is presented |
+| Email is the login name | Matches the existing form and contract |
+| Argon2id password hashes; 8+ characters with lower, upper, number, special | Resists guessing and database theft |
+| Proof of concept returns IP addresses as in the contract; server name mapping comes after | Contract first; the mapping in THREATS.md is an improvement |
+| Docker Compose from the proof of concept on | One command runs database, API and frontend |
+| API base URL comes from `.env` (`VITE_API_URL`) | Kept out of the repository; still visible in the browser bundle |
+| Docker frontend on port 8088 | 8080 is often taken by other local services |
+| Unit, integration and npm tests; no browser end-to-end tests yet | Kept the proof of concept small |
+| `npm audit fix` without `--force` | 0 findings in shipped packages; 7 moderate remain in development tools |
+| Database and backend health checks every 10 seconds; the backend check only tests that the port is open | Matches the reference project and keeps the logs quiet |
+| Events include `userId`, although the API contract does not list it | Confirmed against `data/mock_events.json`, where every event has a `userId`; matches the starter code's `SecurityEvent`. We want to change this later |
+| Login limit of 5 attempts per address and email in 5 minutes, kept in memory | Slows password guessing without extra services |
+| At most 30 failed logins per address in 5 minutes | Stops one client trying many emails; high enough not to block normal use |
+| nginx proxies the API and limits it to 120 requests a minute per address | Rejects floods before they reach the application; same API address as before |
+| nginx replaces `X-Forwarded-For`, and the API port is not published | The login limits see the real client address, which cannot be forged |
+| Admin-created users must change their password at first login; seeded users do not | The admin knows the temporary password; seeded passwords are random |
+| The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |
+| CORS preflights have their own nginx limit (60 a minute) instead of none | Exempting them let anyone bypass the request limit |
+| Viewer IP masking covers IPv4 (also defanged), IPv6 and `0x` hex, not bare decimal numbers | Decimal numbers cannot be told from other numbers; listed as a limit |
+| The database address is built from separate settings in the backend, not a URL in Compose | A password containing `@`, `/` or `#` no longer breaks the connection |
+| A failed login logs the email only if it looks like one | The field sometimes holds a password pasted by mistake |
+
+## Roles and permissions
+
+Decided: viewers get a reduced view of events; only admins manage users.
+
+| Capability | Admin | Analyst | Viewer |
+|---|---|---|---|
+| View events | All | Own only | Own only |
+| Open details, search, filter | Yes | Yes | Yes |
+| See IP addresses | Yes | Yes | **No** |
+| See raw event data | Yes | Yes | **No** |
+| Download events (JSON) | Yes | Yes | **No** |
+| Manage users (list, add, role, enable/disable, delete) | Yes | **No** | **No** |
+| Log in, log out, change own password | Yes | Yes | Yes |
+
+How each restriction is enforced:
+
+- **Own events only** and **user management:** by the API (404 for another user's event, 403 for user routes).
+- **IP addresses:** by the API. A viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
+- **Raw event data and download:** by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
+- Admins cannot delete, disable or change the role of their own account.
+
+## Session length
+
+A session lasts 15 minutes from login (previously 30), without renewal. A stolen token is useful for less time; users log in more often.
+
+## Where to keep the login token
+
+| Option | Pros | Cons |
+|---|---|---|
+| `localStorage` (**current**) | Simple; survives reloads and works across tabs; not sent automatically, so no CSRF | Any script on the page can read and copy it |
+| `sessionStorage` | Cleared when the tab closes; no CSRF | Still readable by scripts; each new tab needs a login |
+| In memory only | Nothing stored to steal afterwards | A reload logs you out; injected script can still act while the page is open |
+| JWT in an `HttpOnly` cookie | Scripts cannot read it; no session table | Needs CSRF protection; early revocation still needs a database check |
+| Server session in an `HttpOnly` cookie (**planned**) | Scripts cannot read it; logout can end one session or all | Needs CSRF protection, a `sessions` table and a lookup per request; differs from the API contract |
+
+With any cookie, injected script can no longer copy the token but can still send requests while the page is open, so preventing XSS stays necessary.
+
+## Effort to move to cookie sessions (estimate)
+
+| Step | AI minutes |
+|---|---|
+| `sessions` table, cookie on login, revocation on logout, disable and password change | 10 |
+| CSRF protection: `SameSite=Strict` and an `Origin` check | 5 |
+| Serve the API from the frontend's origin through nginx; remove the stored token and CORS | 5 |
+| Update unit, integration, live and npm tests (most send a token header today) | 10 |
+| Documentation | 5 |
+| **Total** | **about 35** |
+
+Plus about 15 to 20 minutes of review and browser checks. Existing sessions end at the upgrade; users and events are unaffected.
+
+## Differences from the API contract
+
+The contract calls its response shapes and status codes suggestions. Base URL is unchanged: `http://localhost:3001`.
+
+| Difference | Reason |
+|---|---|
+| Non-admins get only their own events | The assignment forbids access to other users' data |
+| Events include `userId` | Matches the starter code; we want to change this later |
+| Viewers get no `assetIp` or `sourceIp` | Role restriction, see Roles and permissions |
+| New `POST /api/auth/change-password`; `mustChangePassword` in login and me while true; 403 until changed | A temporary password known to the admin must not give access |
+| 429 for repeated failed logins and too many requests | Slows password guessing and floods |
+| 400 for unknown fields, weak passwords and changes to your own admin account | Stops extra values being slipped in and keeps a working admin |
+| New `GET /api/health` | Used by Docker to check the backend |

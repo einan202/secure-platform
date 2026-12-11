@@ -1,10 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../useAuth";
 
-interface NavbarProps {
-  onLoginClick: () => void;
-}
-
-export default function Navbar({ onLoginClick }: NavbarProps) {
+export default function Navbar() {
+  const { user, logout } = useAuth();
   const location = useLocation();
 
   return (
@@ -21,14 +19,14 @@ export default function Navbar({ onLoginClick }: NavbarProps) {
         >
           Events
         </Link>
-        <Link
-          to="/users"
-          className={location.pathname === "/users" ? "active" : ""}
-        >
-          Users
-        </Link>
-        <button onClick={onLoginClick} className="navbar-login-btn">
-          Login
+        {user?.role === "admin" && (
+          <Link to="/users" className={location.pathname === "/users" ? "active" : ""}>
+            Users
+          </Link>
+        )}
+        <span>{user?.email}</span>
+        <button onClick={logout} className="navbar-login-btn">
+          Logout
         </button>
       </div>
     </nav>
