@@ -9,11 +9,12 @@ random() { openssl rand -hex "$1"; }
 password() { echo "Pw1!$(random 8)"; }
 
 umask 077
-sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(random 24)|" \
+sed -e "s|^POSTGRES_USER=.*|POSTGRES_USER=app_$(random 4)|" \
+    -e "s|^POSTGRES_DB=.*|POSTGRES_DB=db_$(random 4)|" \
+    -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(random 24)|" \
     -e "s|^JWT_SECRET=.*|JWT_SECRET=$(random 32)|" \
     -e "s|^SEED_ADMIN_PASSWORD=.*|SEED_ADMIN_PASSWORD=$(password)|" \
     -e "s|^SEED_ANALYST_PASSWORD=.*|SEED_ANALYST_PASSWORD=$(password)|" \
     -e "s|^SEED_VIEWER_PASSWORD=.*|SEED_VIEWER_PASSWORD=$(password)|" \
     .env.example > .env
-printf 'POSTGRES_USER=app_%s\nPOSTGRES_DB=db_%s\n' "$(random 4)" "$(random 4)" >> .env
 echo "Created .env. The seeded users' passwords are in it (SEED_*_PASSWORD)."
