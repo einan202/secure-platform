@@ -63,7 +63,7 @@ class LoginResponse(BaseModel):
 
 
 class EventOut(BaseModel):
-    """An event exactly as docs/api_contract.md shows it. The owner stays server side."""
+    """An event as docs/api_contract.md shows it, plus userId."""
 
     id: str
     timestamp: datetime
@@ -74,3 +74,4 @@ class EventOut(BaseModel):
     assetIp: str
     sourceIp: str
     tags: list[str]
+    userId: str | None  # None once the owner is deleted

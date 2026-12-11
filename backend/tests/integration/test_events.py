@@ -43,9 +43,9 @@ def test_query_parameters_cannot_widen_access(client, login):
 
 
 def test_events_match_the_source_data_field_for_field(client, login):
-    """Exactly the contract fields (no userId), including timestamps in the same format."""
+    """Contract fields plus userId, including timestamps in the same format."""
     headers = login("admin")
-    expected = [{k: v for k, v in e.items() if k != "userId"} for e in sorted(RAW, key=lambda e: e["id"])]
+    expected = sorted(RAW, key=lambda e: e["id"])
     assert client.get("/api/events", headers=headers).json() == expected
     assert client.get(f"/api/events/{expected[0]['id']}", headers=headers).json() == expected[0]
 
