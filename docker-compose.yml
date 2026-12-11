@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: penguwave
+      POSTGRES_DB: penguwave
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/setup-env.sh}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U penguwave -d penguwave"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://penguwave:${POSTGRES_PASSWORD}@db:5432/penguwave
+      JWT_SECRET: ${JWT_SECRET:?run ./scripts/setup-env.sh}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?run ./scripts/setup-env.sh}
+      SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?run ./scripts/setup-env.sh}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?run ./scripts/setup-env.sh}
+      ENABLE_DOCS: ${ENABLE_DOCS:-false}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3001}:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/api/health')"]
+      interval: 3s
+      retries: 20
+
+  # Run with: docker compose run --rm --build backend-tests
+  backend-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

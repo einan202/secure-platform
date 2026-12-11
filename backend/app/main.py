@@ -1,0 +1,63 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from . import auth, events, users
+from .config import get_settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("penguwave")
+
+
+def error(status: int, message: str, headers=None) -> JSONResponse:
+    return JSONResponse({"error": message}, status_code=status, headers=headers)
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    docs = settings.enable_docs
+    app = FastAPI(
+        title="PenguWave API",
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    @app.exception_handler(HTTPException)
+    def http_error(_: Request, exc: HTTPException):
+        return error(exc.status_code, exc.detail, exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    def validation_error(_: Request, exc: RequestValidationError):
+        # Field name and reason only: the rejected value may be a password.
+        first = exc.errors()[0]
+        field = ".".join(str(part) for part in first["loc"][1:] if isinstance(part, str))
+        message = first["msg"].removeprefix("Value error, ")
+        return error(400, f"{field}: {message}" if field else message)
+
+    @app.exception_handler(Exception)
+    def unexpected_error(_: Request, exc: Exception):
+        log.error("unhandled error", exc_info=exc)
+        return error(500, "Server error")
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok"}
+
+    app.include_router(auth.router)
+    app.include_router(users.router)
+    app.include_router(events.router)
+    return app
+
+
+app = create_app()
