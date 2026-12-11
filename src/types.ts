@@ -5,10 +5,9 @@ export interface SecurityEvent {
   title: string;
   description: string;
   assetHostname: string;
-  assetIp: string;
-  sourceIp: string;
+  sourceName: string;
   tags: string[];
-  userId: string;
+  userId: string | null;
 }
 
 export interface User {
@@ -16,5 +15,4 @@ export interface User {
   email: string;
   role: string;
   status: string;
-  password: string;
 }

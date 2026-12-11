@@ -1,48 +1,80 @@
-const API_URL = "http://localhost:3001";
+import { SecurityEvent, User } from "./types";
 
-export async function login(email: string, password: string) {
-  console.log("Login attempt:", email, password);
-  const res = await fetch(`${API_URL}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json();
-  localStorage.setItem("token", data.token);
-  return data;
+const TOKEN_KEY = "token";
+const TIMEOUT_MS = 10_000;
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
-export async function getEvents() {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API_URL}/api/events`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return res.json();
+export const hasToken = () => localStorage.getItem(TOKEN_KEY) !== null;
+export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+
+let onUnauthorized = () => {};
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
 }
 
-export async function getUsers() {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API_URL}/api/users`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return res.json();
+/** The only place that calls fetch: base URL, token, timeout and errors. */
+async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const baseUrl = import.meta.env.VITE_API_URL;
+  if (!baseUrl) throw new ApiError("VITE_API_URL is not set. See .env.example.", 0);
+
+  const headers: Record<string, string> = {};
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    throw new ApiError(
+      timedOut ? "The server did not answer in time. The change may still have been applied." : "Cannot reach the server.",
+      0,
+    );
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    // A 401 on a signed-in request means the session ended.
+    if (res.status === 401 && token) {
+      clearToken();
+      onUnauthorized();
+    }
+    throw new ApiError(data?.error ?? "Request failed.", res.status);
+  }
+  return data as T;
 }
 
-export async function createUser(user: { email: string; password: string; role: string }) {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API_URL}/api/users`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify(user),
-  });
-  return res.json();
+export async function login(email: string, password: string): Promise<User> {
+  clearToken();
+  const data = await api<{ token: string; user: User }>("/api/auth/login", "POST", { email, password });
+  localStorage.setItem(TOKEN_KEY, data.token);
+  return data.user;
 }
 
-export async function deleteUser(id: string) {
-  const token = localStorage.getItem("token");
-  const res = await fetch(`${API_URL}/api/users/${id}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return res.json();
+export async function logout() {
+  try {
+    await api("/api/auth/logout", "POST");
+  } finally {
+    clearToken();
+  }
 }
+
+export const getMe = () => api<User>("/api/auth/me");
+export const getEvents = () => api<SecurityEvent[]>("/api/events");
+export const getUsers = () => api<User[]>("/api/users");
+export const createUser = (user: { email: string; password: string; role: string }) =>
+  api<User>("/api/users", "POST", user);
+export const deleteUser = (id: string) => api(`/api/users/${encodeURIComponent(id)}`, "DELETE");
