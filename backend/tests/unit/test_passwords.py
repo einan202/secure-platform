@@ -10,7 +10,7 @@ from app.passwords import MAX_LENGTH, check_strength, hash_password, verify_pass
     "Aa1#" + "a" * (MAX_LENGTH - 4),     # exactly the maximum length
     "Pass word1",                        # a space counts as a special character
     "Sisma1@é",                          # non-ASCII characters are allowed
-])
+], ids=["min-length", "max-length", "space-as-special", "non-ascii"])
 def test_accepts_passwords_meeting_the_rule(password):
     assert check_strength(password) == password
 
@@ -23,9 +23,9 @@ def test_accepts_passwords_meeting_the_rule(password):
     "aa1#aaaa",                          # no uppercase
     "Aaa#aaaa",                          # no number
     "Aa1aaaaa",                          # no special character
-])
+], ids=["empty", "too-short", "too-long", "no-lowercase", "no-uppercase", "no-number", "no-special"])
 def test_rejects_passwords_breaking_the_rule(password):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Password must be"):
         check_strength(password)
 
 
@@ -38,7 +38,7 @@ def test_hash_is_argon2id_salted_and_verifiable():
     assert not verify_password("Aa1#aaab", first)
 
 
-@pytest.mark.parametrize("stored", [None, "", "not-a-hash", "plaintext"])
+@pytest.mark.parametrize("stored", [None, "", "not-a-hash", "plaintext"], ids=["no-user", "empty", "corrupt", "plaintext"])
 def test_missing_or_corrupt_hash_never_verifies(stored):
     """None is the unknown-user path; the others must fail closed, not crash."""
     assert verify_password("dummy-password-never-used", stored) is False
