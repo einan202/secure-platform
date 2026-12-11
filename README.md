@@ -46,12 +46,10 @@ For frontend development with reload: `npm install && npm run dev` (http://local
 - The API and the frontend send security headers, including a Content-Security-Policy.
 
 ## Authorization
-The API decides who may read or change what. Hidden links and guarded routes in the frontend are only for usability.
-- Identity comes only from the token. The role is read from the database on every request, not trusted from the token.
-- `/api/users` requires the admin role.
-- Event queries filter by owner in the database. Another user's event returns 404, like a missing one.
 
-## Roles and permissions
+Users can neither read other users' data nor perform actions their role does not allow. The API enforces this, so calling it directly does not get around it; hidden links and guarded routes in the frontend are only for usability.
+
+### Which role can do what
 
 | Capability | Admin | Analyst | Viewer |
 |---|---|---|---|
@@ -63,12 +61,16 @@ The API decides who may read or change what. Hidden links and guarded routes in 
 | Manage users (list, add, role, enable/disable, delete) | Yes | **No** | **No** |
 | Log in, log out, change own password | Yes | Yes | Yes |
 
-How each restriction is enforced:
+### How the system prevents it
 
-- **Own events only** and **user management:** by the API (404 for another user's event, 403 for user routes).
-- **IP addresses:** by the API. A viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
-- **Raw event data and download:** by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
-- Admins cannot delete, disable or change the role of their own account.
+- **Identity comes only from the token**, which the server signs. Nothing in a request can change who the caller is or what role they have.
+- **The account is reloaded on every request**, so disabling, deleting or demoting a user applies at once.
+- **Every protected route declares its check** (`backend/app/auth.py`): signed in, password already changed, or admin. A test calls every route without a token and expects 401.
+- **Other users' events:** queries filter by owner in the database. Asking for another user's event returns 404, the same as a missing one, so IDs cannot be probed.
+- **User management:** every `/api/users` route requires the admin role (403 otherwise), so no one can promote themselves.
+- **Admin accounts:** admins cannot delete, disable or change the role of their own account.
+- **IP addresses:** a viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
+- **Raw event data and download** are hidden from viewers by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
 
 ## Rate limits
 
