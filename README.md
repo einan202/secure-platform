@@ -27,8 +27,10 @@ Stop with `docker compose down`. Add `-v` to also delete the database; seed pass
 For frontend development with reload: `npm install && npm run dev` (http://localhost:5173), with the containers running.
 
 ## Authentication
-- Login checks the Argon2id hash and returns a JWT (HS256, 30 minutes), kept in `localStorage`.
+- Login checks the Argon2id hash and returns a JWT (HS256), kept in `localStorage`.
+- A session lasts 15 minutes from login. It is not extended by activity; after that you log in again.
 - The user is reloaded on every request, so disabling, deleting or demoting an account applies at once.
+- **Logout signs you out everywhere:** it ends your sessions on all browsers and devices, not only the current one.
 - Logout, disabling and changing the password raise the user's token version, which rejects earlier tokens.
 - Every failed login gets the same message, and is logged without the password.
 - Failed logins are limited, see Rate limits.
@@ -85,7 +87,7 @@ To clear all counts: `docker compose restart backend frontend`.
 ## Known gaps
 
 **Sign-in and sessions**
-- The token is in `localStorage`, so a script running on the page could read it. Session cookies are the next step.
+- The token is in `localStorage`, so a script running on the page could read it. Session cookies are the next step (options and effort in `docs/DECISIONS.md`).
 - No multi-factor authentication or account lockout, only the rate limits.
 - The password rule checks length and character types, so common passwords such as `Password1!` pass.
 - Admins cannot reset a user's password, and users can change theirs on screen only at first login.

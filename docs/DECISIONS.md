@@ -45,3 +45,32 @@ How each restriction is enforced:
 - **IP addresses:** by the API. A viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
 - **Raw event data and download:** by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
 - Admins cannot delete, disable or change the role of their own account.
+
+## Session length
+
+A session lasts 15 minutes from login (previously 30), without renewal. A stolen token is useful for less time; users log in more often.
+
+## Where to keep the login token
+
+| Option | Pros | Cons |
+|---|---|---|
+| `localStorage` (**current**) | Simple; survives reloads and works across tabs; not sent automatically, so no CSRF | Any script on the page can read and copy it |
+| `sessionStorage` | Cleared when the tab closes; no CSRF | Still readable by scripts; each new tab needs a login |
+| In memory only | Nothing stored to steal afterwards | A reload logs you out; injected script can still act while the page is open |
+| JWT in an `HttpOnly` cookie | Scripts cannot read it; no session table | Needs CSRF protection; early revocation still needs a database check |
+| Server session in an `HttpOnly` cookie (**planned**) | Scripts cannot read it; logout can end one session or all | Needs CSRF protection, a `sessions` table and a lookup per request; differs from the API contract |
+
+With any cookie, injected script can no longer copy the token but can still send requests while the page is open, so preventing XSS stays necessary.
+
+## Effort to move to cookie sessions (estimate)
+
+| Step | AI minutes |
+|---|---|
+| `sessions` table, cookie on login, revocation on logout, disable and password change | 10 |
+| CSRF protection: `SameSite=Strict` and an `Origin` check | 5 |
+| Serve the API from the frontend's origin through nginx; remove the stored token and CORS | 5 |
+| Update unit, integration, live and npm tests (most send a token header today) | 10 |
+| Documentation | 5 |
+| **Total** | **about 35** |
+
+Plus about 15 to 20 minutes of review and browser checks. Existing sessions end at the upgrade; users and events are unaffected.
