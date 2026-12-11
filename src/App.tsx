@@ -2,7 +2,6 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import ChangePassword from "./components/ChangePassword";
 import LoginModal from "./components/LoginModal";
-import WelcomeBanner from "./components/WelcomeBanner";
 import EventsPage from "./pages/EventsPage";
 import UsersPage from "./pages/UsersPage";
 import NotFound from "./pages/NotFound";
@@ -21,7 +20,6 @@ function App() {
     <>
       <Navbar />
       <div className="container">
-        <WelcomeBanner />
         <Routes>
           <Route path="/" element={<Navigate to="/events" replace />} />
           <Route path="/events" element={<EventsPage />} />
