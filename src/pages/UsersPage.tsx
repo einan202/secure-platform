@@ -1,42 +1,46 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createUser, deleteUser, getUsers } from "../api";
 import { User } from "../types";
 
 export default function UsersPage() {
-  // TODO: add role check before rendering
-  // if (user.role !== 'admin') return null;
+  const [users, setUsers] = useState<User[]>([]);
+  const [error, setError] = useState("");
 
-  const [users, setUsers] = useState<User[]>([
-    { id: "1", email: "admin@penguwave.io", role: "admin", status: "active", password: "admin123" },
-    { id: "2", email: "analyst@penguwave.io", role: "analyst", status: "active", password: "pass456" },
-    { id: "3", email: "viewer@penguwave.io", role: "viewer", status: "disabled", password: "view789" },
-  ]);
+  const reload = () => getUsers().then(setUsers).catch((err: Error) => setError(err.message));
+
+  useEffect(() => {
+    reload();
+  }, []);
 
   const [showForm, setShowForm] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState("analyst");
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEmail || !newPassword) return;
-
-    const newUser: User = {
-      id: String(Date.now()),
-      email: newEmail,
-      role: newRole,
-      status: "active",
-      password: newPassword,
-    };
-
-    setUsers([...users, newUser]);
-    setNewEmail("");
-    setNewPassword("");
-    setNewRole("analyst");
-    setShowForm(false);
+    setError("");
+    try {
+      await createUser({ email: newEmail, password: newPassword, role: newRole });
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("analyst");
+      setShowForm(false);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    // Re-read in every case: after a timeout the user may or may not exist.
+    await reload();
   };
 
-  const handleDelete = (id: string) => {
-    setUsers(users.filter((u) => u.id !== id));
+  const handleDelete = async (id: string) => {
+    setError("");
+    try {
+      await deleteUser(id);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    await reload();
   };
 
   return (
@@ -47,6 +51,8 @@ export default function UsersPage() {
           {showForm ? "Cancel" : "Add User"}
         </button>
       </div>
+
+      {error && <p role="alert" style={{ color: "red", marginBottom: 12 }}>{error}</p>}
 
       {showForm && (
         <div style={{ border: "1px solid #ddd", padding: 16, marginBottom: 20, background: "#fafafa" }}>
@@ -65,12 +71,16 @@ export default function UsersPage() {
             <div style={{ marginBottom: 8 }}>
               <label>Password</label>
               <input
-                type="text"
+                type="password"
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="password"
                 required
               />
+              <small>At least 8 characters with lowercase, uppercase, number and special character.</small>
             </div>
             <div style={{ marginBottom: 12 }}>
               <label>Role</label>
@@ -93,7 +103,6 @@ export default function UsersPage() {
             <th>Email</th>
             <th>Role</th>
             <th>Status</th>
-            <th>Password</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -107,7 +116,6 @@ export default function UsersPage() {
                   {user.status}
                 </span>
               </td>
-              <td style={{ fontFamily: "monospace", fontSize: 13 }}>{user.password}</td>
               <td>
                 <a
                   href="#"

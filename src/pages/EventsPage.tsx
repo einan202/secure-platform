@@ -1,5 +1,5 @@
-import { useState } from "react";
-import mockEvents from "../../data/mock_events.json";
+import { useEffect, useState } from "react";
+import { getEvents } from "../api";
 import { SecurityEvent } from "../types";
 
 export default function EventsPage() {
@@ -7,7 +7,16 @@ export default function EventsPage() {
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
 
-  const events = mockEvents as SecurityEvent[];
+  const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getEvents()
+      .then(setEvents)
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = events.filter((e) => {
     const matchesSearch =
@@ -27,6 +36,8 @@ export default function EventsPage() {
   return (
     <div className="page-container">
       <h1>Security Events</h1>
+      {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+      {loading && <p>Loading...</p>}
 
       <div style={{ marginBottom: 16, display: "flex", gap: 12, alignItems: "center" }}>
         <input
@@ -50,11 +61,7 @@ export default function EventsPage() {
 
       {search && (
         <p>
-          <span
-            dangerouslySetInnerHTML={{
-              __html: "Showing results for: <strong>" + search + "</strong>",
-            }}
-          />
+          Showing results for: <strong>{search}</strong>
           {" "}({filtered.length} events)
         </p>
       )}
@@ -65,7 +72,7 @@ export default function EventsPage() {
             <th>Severity</th>
             <th>Title</th>
             <th>Asset</th>
-            <th>Source IP</th>
+            <th>Source</th>
             <th>Timestamp</th>
           </tr>
         </thead>
@@ -84,7 +91,7 @@ export default function EventsPage() {
                 {event.assetHostname}
               </td>
               <td style={{ fontFamily: "monospace", fontSize: 13 }}>
-                {event.sourceIp}
+                {event.sourceName}
               </td>
               <td style={{ fontSize: 13 }}>
                 {new Date(event.timestamp).toLocaleString()}
@@ -94,7 +101,7 @@ export default function EventsPage() {
         </tbody>
       </table>
 
-      {filtered.length === 0 && <p style={{ color: "#999" }}>No events found.</p>}
+      {!loading && !error && filtered.length === 0 && <p style={{ color: "#999" }}>No events found.</p>}
 
       <div style={{ marginTop: 12 }}>
         <button
@@ -131,17 +138,13 @@ export default function EventsPage() {
           <p>
             <strong>Description:</strong>
           </p>
-          {/* render rich text descriptions */}
-          <div
-            ref={(el) => {
-              if (el) el.innerHTML = selectedEvent.description;
-            }}
-          />
+          {/* Rendered as text: event content can be attacker controlled. */}
+          <p style={{ whiteSpace: "pre-wrap" }}>{selectedEvent.description}</p>
           <p>
-            <strong>Asset:</strong> {selectedEvent.assetHostname} ({selectedEvent.assetIp})
+            <strong>Asset:</strong> {selectedEvent.assetHostname}
           </p>
           <p>
-            <strong>Source IP:</strong> {selectedEvent.sourceIp}
+            <strong>Source:</strong> {selectedEvent.sourceName}
           </p>
           <p>
             <strong>Tags:</strong> {selectedEvent.tags.join(", ")}
