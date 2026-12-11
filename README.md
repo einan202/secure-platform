@@ -18,7 +18,7 @@ Related documents: [threats](THREATS.md), [decisions](docs/DECISIONS.md), [testi
 ### From a fresh clone
 
 ```bash
-git clone --branch backend-adding https://github.com/einan202/secure-platform.git   # or main, once merged
+git clone https://github.com/einan202/secure-platform.git
 cd secure-platform
 ./scripts/setup-env.sh                  # creates .env with random secrets, once
 docker compose up -d --build --wait     # builds, initializes the database and starts everything
