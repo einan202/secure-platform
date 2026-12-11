@@ -7,7 +7,7 @@ Related documents: [threats](THREATS.md), [decisions](docs/DECISIONS.md), [testi
 
 ## Run
 
-Needs Docker, and `openssl` for the setup script.
+Needs Docker, `openssl` for the setup script, and free ports 8088 and 3001 (changeable in `.env`).
 
 ```bash
 ./scripts/setup-env.sh          # creates .env with random secrets, once
@@ -29,17 +29,17 @@ For frontend development with reload: `npm install && npm run dev` (http://local
 ## Authentication
 - Login checks the Argon2id hash and returns a JWT (HS256, 30 minutes), kept in `localStorage`.
 - The user is reloaded on every request, so disabling, deleting or demoting an account applies at once.
-- Logout and disabling raise the user's token version, which rejects earlier tokens.
+- Logout, disabling and changing the password raise the user's token version, which rejects earlier tokens.
 - Every failed login gets the same message, and is logged without the password.
 - Failed logins are limited, see Rate limits.
 - A user created by an admin gets a temporary password and must set their own strong one at first login. Until then the API answers 403 to everything except me, logout and the change itself.
 - The API and the frontend send security headers, including a Content-Security-Policy.
 
 ## Authorization
-Enforced by the API. Hidden links and guarded routes in the frontend are only for usability.
+The API decides who may read or change what. Hidden links and guarded routes in the frontend are only for usability.
+- Identity comes only from the token. The role is read from the database on every request, not trusted from the token.
 - `/api/users` requires the admin role.
-- Event queries filter by owner in the database. Another user's event returns 404.
-- Admins cannot delete, disable or demote themselves.
+- Event queries filter by owner in the database. Another user's event returns 404, like a missing one.
 
 ## Roles and permissions
 
@@ -66,6 +66,7 @@ How each restriction is enforced:
 |---|---|---|---|
 | Failed logins per address and email | API | 5 in 5 minutes; a success resets it | 429, `Retry-After` |
 | Failed logins per address, any email | API | 30 in 5 minutes; successes do not count | 429, `Retry-After` |
+| Wrong current password on change, per address and user | API | 5 in 5 minutes | 429, `Retry-After` |
 | All API requests per address | nginx | 120 a minute (2 a second), bursts of 40 | 429, `Retry-After` |
 
 Login values come from `LOGIN_*` in `.env`; the nginx values are in `nginx.conf.template`.
@@ -79,13 +80,43 @@ To clear all counts: `docker compose restart backend frontend`.
 - A viewer's events have no `assetIp` or `sourceIp`, and IPs inside text read `[IP hidden]`.
 - Added `GET /api/health`.
 - Added `POST /api/auth/change-password`; login and me include `mustChangePassword` only while it is true.
+- Stricter input: unknown fields, weak new passwords and changes to your own admin account return 400; too many requests return 429.
 
 ## Known gaps
-- The login limits are held in memory (one API process), and a restart clears them.
+
+**Sign-in and sessions**
+- The token is in `localStorage`, so a script running on the page could read it. Session cookies are the next step.
+- No multi-factor authentication or account lockout, only the rate limits.
+- The password rule checks length and character types, so common passwords such as `Password1!` pass.
+- Admins cannot reset a user's password, and users can change theirs on screen only at first login.
+- Seeded users are not asked to change their password.
+
+**Rate limits**
+- Held in memory by one API process; a restart clears them.
 - With Docker Desktop, every browser on this machine appears as one address, so they share the limits.
-- The token is readable by scripts (`localStorage`); session cookies are the next step.
+
+**Data and infrastructure**
 - No TLS, so no HSTS.
-- Admins and analysts see IP addresses as stored. Replacing them with server names (see THREATS.md) is a planned improvement.
-- `data/mock_events.json` contains the real IPs, so keep the repository private.
+- Secrets reach the containers as environment variables, not as Docker secrets.
+- The API connects to PostgreSQL as the database owner.
+- No migration tool, backups or audit trail.
+- Admins and analysts see IP addresses as stored. Replacing them with server names (see `THREATS.md`) is a planned improvement.
+- Raw event data and download are hidden from viewers on screen only.
+- `data/mock_events.json` contains IP addresses, so keep the repository private.
+
+**Application and testing**
+- Deleting a user has no confirmation step.
+- No browser end-to-end tests or automated CI checks.
+
 ## Production deployment (not performed)
-Serve frontend and API from one origin behind TLS with HSTS and security headers, do not publish the API port, keep secrets in a secret manager or Docker secrets, give the API a database account with only the rights it needs, back up the database, share the rate limit between instances, and send security logs somewhere that can alert.
+
+The Compose file is for local use. For production:
+
+1. **One origin over HTTPS.** Terminate TLS in front of the app, redirect HTTP, add HSTS, and serve the API under `/api` on the same domain. Set `VITE_API_URL` and `CORS_ORIGINS` to that domain.
+2. **Expose only the proxy.** Keep the API and database on a private network. The API trusts `X-Forwarded-For` from whatever reaches it, so it must never be reachable directly.
+3. **Real client addresses.** Behind a load balancer, configure nginx's `real_ip` module to trust only that balancer, or all users share one rate limit.
+4. **Secrets.** Use a secret manager or Docker secrets, generate new values for each environment, and rotate them.
+5. **Database.** Give the API an account that cannot change the schema, run migrations separately, encrypt connections and storage, and test restoring backups.
+6. **Accounts and data.** Replace the seeded users with named accounts, do not load the mock events, and keep `ENABLE_DOCS=false`.
+7. **Several instances.** Move the rate limit counts to a shared store such as Redis.
+8. **Monitoring and updates.** Collect the security logs and alert on repeated failures. Scan dependencies and images, and pin image versions by digest.
