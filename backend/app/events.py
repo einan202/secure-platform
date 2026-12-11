@@ -28,7 +28,6 @@ def public(event: Event) -> EventOut:
         assetIp=event.asset_ip,
         sourceIp=event.source_ip,
         tags=event.tags,
-        userId=event.user_id,
     )
 
 

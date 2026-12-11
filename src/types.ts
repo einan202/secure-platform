@@ -8,7 +8,6 @@ export interface SecurityEvent {
   assetIp: string;
   sourceIp: string;
   tags: string[];
-  userId: string | null;
 }
 
 export interface User {

@@ -1,11 +1,12 @@
 """User management: admin only."""
 
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_engine
-from app.models import User
+from app.models import Event, User
 from app.seed import seed
 
 NEW = {"email": "new@penguwave.io", "password": "Newuser#1", "role": "analyst"}
@@ -119,5 +120,6 @@ def test_delete_ends_access_keeps_events_and_survives_a_restart(client, login):
     with Session(get_engine()) as db:
         seed(db, get_settings())  # what happens on the next start
         assert db.get(User, "usr-003") is None
+        assert db.scalar(select(func.count()).where(Event.user_id.is_(None))) == 12
     events = client.get("/api/events", headers=admin).json()
-    assert len(events) == 50 and sum(e["userId"] is None for e in events) == 12
+    assert len(events) == 50

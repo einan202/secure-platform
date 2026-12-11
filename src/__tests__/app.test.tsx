@@ -9,7 +9,7 @@ const user = (role: string) => ({ id: "usr-1", email: `${role}@penguwave.io`, ro
 const hostile = '<img src="x" onerror="window.hacked=1">';
 const event = {
   id: "evt-1", timestamp: "2025-02-18T14:32:01Z", severity: "HIGH", title: "Alert", description: hostile,
-  assetHostname: "web-01", assetIp: "10.0.0.1", sourceIp: "203.0.113.9", tags: [], userId: "usr-1",
+  assetHostname: "web-01", assetIp: "10.0.0.1", sourceIp: "203.0.113.9", tags: [],
 };
 
 function open(path: string) {

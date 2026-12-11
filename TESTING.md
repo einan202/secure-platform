@@ -21,7 +21,7 @@ There are no browser end-to-end tests yet.
 | Users | Duplicate email in another case; weak password; client-chosen id; empty update; unknown id; admin locking themselves out |
 | Account changes | Disable then re-enable does not revive old tokens; role change applies to a live token; deleted user stays deleted after reseeding and their events remain for admins |
 | Events | Own events only; another user's event is indistinguishable from a missing one; query parameters cannot widen access; seeding twice adds nothing |
-| Contract shape | List and single event equal the source data field for field; login returns only id, email and role |
+| Contract shape | List and single event equal the source data field for field, without `userId`; login returns only id, email and role |
 | Frontend | Signed out on every route; rejected stored token; non-admin on `/users`; missing `VITE_API_URL`; timeout; offline logout; non-JSON error; markup in description and search |
 
 ## Found by these tests

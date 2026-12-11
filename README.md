@@ -39,7 +39,6 @@ Enforced by the API. Hidden links and guarded routes in the frontend are only fo
 - Admins cannot delete, disable or demote themselves.
 
 ## Differences from the API contract
-- Events include `userId`.
 - Added `GET /api/health`.
 
 ## Known gaps
