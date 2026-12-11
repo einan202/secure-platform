@@ -3,7 +3,7 @@
 Portal for viewing security events and managing users. React + Vite frontend, FastAPI backend, PostgreSQL.
 This is the proof of concept: see **Known gaps** before using it for anything real.
 
-Related documents: [threats](THREATS.md), [decisions](DECISIONS.md), [testing](TESTING.md), [API contract](docs/api_contract.md).
+Related documents: [threats](THREATS.md), [decisions](docs/DECISIONS.md), [testing](docs/TESTING.md), [API contract](docs/api_contract.md).
 
 ## Run
 
