@@ -37,10 +37,8 @@ Enforced by the API. Hidden links and guarded routes in the frontend are only fo
 - `/api/users` requires the admin role.
 - Event queries filter by owner in the database. Another user's event returns 404.
 - Admins cannot delete, disable or demote themselves.
-- IP addresses are replaced by server names before a response is sent.
 
 ## Differences from the API contract
-- Events return `sourceName` instead of `sourceIp`, and no `assetIp`.
 - Events include `userId`.
 - Added `GET /api/health`.
 
@@ -48,7 +46,7 @@ Enforced by the API. Hidden links and guarded routes in the frontend are only fo
 - No login rate limit yet.
 - The token is readable by scripts (`localStorage`); session cookies are the next step.
 - No TLS, security headers or Content-Security-Policy.
-- Admins cannot disable users or change roles from the UI; the API supports it.
+- IP addresses are shown as stored. Replacing them with server names (see THREATS.md) is a planned improvement.
 - `data/mock_events.json` contains the real IPs, so keep the repository private.
 ## Production deployment (not performed)
 Serve frontend and API from one origin behind TLS with HSTS and security headers, do not publish the API port, keep secrets in a secret manager or Docker secrets, give the API a database account with only the rights it needs, back up the database, share the rate limit between instances, and send security logs somewhere that can alert.

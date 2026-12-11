@@ -9,7 +9,7 @@
 | Analyst and viewer have the same permissions | No difference required |
 | Email is the login name | Matches the existing form and contract |
 | Argon2id password hashes; 8+ characters with lower, upper, number, special | Resists guessing and database theft |
-| IP addresses are replaced by server names for every role | Threat description: addresses are not shown directly |
+| Proof of concept returns IP addresses as in the contract; server name mapping comes after | Contract first; the mapping in THREATS.md is an improvement |
 | Docker Compose from the proof of concept on | One command runs database, API and frontend |
 | API base URL comes from `.env` (`VITE_API_URL`) | Kept out of the repository; still visible in the browser bundle |
 | Docker frontend on port 8088 | 8080 is often taken by other local services |

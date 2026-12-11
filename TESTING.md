@@ -2,9 +2,9 @@
 
 | Suite | What it covers | Command |
 |---|---|---|
-| Backend unit | Password rule, hashing, IP masking (no database) | `docker compose run --rm --build backend-tests pytest tests/unit -v -p no:cacheprovider` |
+| Backend unit | Password rule and hashing (no database) | `docker compose run --rm --build backend-tests pytest tests/unit -v -p no:cacheprovider` |
 | Backend unit + integration | The above plus the API against PostgreSQL | `docker compose run --rm --build backend-tests` |
-| Frontend (npm) | API wrapper, route guards, markup shown as text | `npm test` |
+| Frontend (npm) | API wrapper, route guards, role and status changes, markup shown as text | `npm test` |
 
 Run `./scripts/setup-env.sh` once first. Integration tests use their own database, `penguwave_test`, and refuse to drop tables anywhere else.
 There are no browser end-to-end tests yet.
@@ -21,7 +21,7 @@ There are no browser end-to-end tests yet.
 | Users | Duplicate email in another case; weak password; client-chosen id; empty update; unknown id; admin locking themselves out |
 | Account changes | Disable then re-enable does not revive old tokens; role change applies to a live token; deleted user stays deleted after reseeding and their events remain for admins |
 | Events | Own events only; another user's event is indistinguishable from a missing one; query parameters cannot widen access; seeding twice adds nothing |
-| IP masking | No IP in any response for any role; ports, ranges and sentence endings; asset known only by IP; version numbers left alone; same label for every user |
+| Contract shape | List and single event equal the source data field for field; login returns only id, email and role |
 | Frontend | Signed out on every route; rejected stored token; non-admin on `/users`; missing `VITE_API_URL`; timeout; offline logout; non-JSON error; markup in description and search |
 
 ## Found by these tests
