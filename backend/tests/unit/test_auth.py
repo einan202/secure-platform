@@ -66,3 +66,14 @@ def test_five_bad_current_passwords_block_the_change(client, signed_in):
 
     assert [change("Wrong#123").status_code for _ in range(5)] == [400] * 5
     assert change("Right#123").status_code == 429
+
+
+def test_failed_login_log_keeps_an_email_but_not_other_text(client, caplog):
+    with caplog.at_level("WARNING", logger="penguwave.security"):
+        client.post("/api/auth/login", json={"email": "analyst@penguwave.io", "password": "Wrong#123"})
+        client.post("/api/auth/login", json={"email": "Pasted#Secret1!", "password": "Wrong#123"})
+        client.post("/api/auth/login", json={"email": "x@y", "password": "Wrong#123"})
+
+    assert "analyst@penguwave.io" in caplog.text
+    assert "Pasted#Secret1!" not in caplog.text and "Wrong#123" not in caplog.text
+    assert caplog.text.count("<not an email>") == 2

@@ -67,6 +67,7 @@ For frontend development with reload: `npm install && npm run dev` (http://local
 - **How the backend verifies a request:** it checks the signature and expiry, loads the user from the database, and rejects the request unless the user exists, is active and the token's version matches the user's current version. Nothing is cached, so disabling, deleting or demoting an account applies at once.
 - **Logout:** `POST /api/auth/logout` raises the user's token version, which **signs you out everywhere**: all browsers and devices, not only the current one. Disabling a user and changing a password do the same.
 - **First login:** a user created by an admin gets a temporary password and must set their own strong one. Until then the API answers 403 to everything except me, logout and the change itself.
+- **Logs:** a failed login is logged with the email only if it looks like one, never the password.
 - **Limits and headers:** failed logins are limited (see [Rate limits](#rate-limits)), and the API and frontend send security headers, including a Content-Security-Policy.
 
 ## Security events

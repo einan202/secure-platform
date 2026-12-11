@@ -1,6 +1,7 @@
 """Everything about identity: tokens, the current user, and the auth endpoints."""
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -17,6 +18,7 @@ from .rate_limit import login_limiter
 from .schemas import ChangePasswordRequest, LoginRequest, LoginResponse, SessionUser
 
 ALGORITHM = "HS256"
+EMAIL_SHAPE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}")
 log = logging.getLogger("penguwave.security")
 router = APIRouter(prefix="/api/auth")
 bearer = HTTPBearer(auto_error=False)
@@ -71,6 +73,11 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+def loggable(email: str) -> str:
+    """The email field sometimes holds a password pasted by mistake, so only an email-shaped value is logged."""
+    return email if EMAIL_SHAPE.fullmatch(email) else "<not an email>"
+
+
 @router.post("/login", response_model=LoginResponse, response_model_exclude_defaults=True)
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     settings = get_settings()
@@ -84,13 +91,13 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
         if wait:
             login_limiter.release(address_key)  # no password was checked
     if wait:
-        log.warning("login rate limited: email=%r", body.email)
+        log.warning("login rate limited: email=%r", loggable(body.email))
         raise HTTPException(429, "Too many login attempts. Try again later.", {"Retry-After": str(wait)})
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     password_ok = verify_password(body.password, user.password_hash if user else None)
     if not (user and password_ok and user.status == "active"):
         # %r keeps a crafted email from forging extra log lines. The password is never logged.
-        log.warning("failed login: email=%r", body.email)
+        log.warning("failed login: email=%r", loggable(body.email))
         raise HTTPException(401, "Invalid email or password")
     login_limiter.reset(key)
     login_limiter.release(address_key)  # a success does not count against the address
