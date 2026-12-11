@@ -1,7 +1,6 @@
-"""Events: ownership and IP masking."""
+"""Events: contract shape and ownership."""
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -9,7 +8,6 @@ import pytest
 from app.config import get_settings
 
 RAW = json.loads(Path(get_settings().events_file).read_text())
-ANY_IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d]|\.\d)")
 
 
 def owned(user_id):
@@ -44,20 +42,12 @@ def test_query_parameters_cannot_widen_access(client, login):
     assert {e["id"] for e in events} == owned("usr-002")
 
 
-@pytest.mark.parametrize("role", ["admin", "analyst", "viewer"])
-def test_no_response_contains_an_ip_address(client, login, role):
-    headers = login(role)
-    listing = client.get("/api/events", headers=headers)
-    assert not ANY_IP.findall(listing.text)
-    for event in listing.json():
-        assert "assetIp" not in event and "sourceIp" not in event
-        assert not ANY_IP.findall(client.get(f"/api/events/{event['id']}", headers=headers).text)
-
-
-def test_same_event_has_the_same_labels_for_every_user(client, login):
-    admin_view = {e["id"]: e for e in client.get("/api/events", headers=login("admin")).json()}
-    for event in client.get("/api/events", headers=login("analyst")).json():
-        assert event == admin_view[event["id"]]
+def test_events_match_the_source_data_field_for_field(client, login):
+    """Contract fields (plus userId), including timestamps in the same format."""
+    headers = login("admin")
+    expected = sorted(RAW, key=lambda e: e["id"])
+    assert client.get("/api/events", headers=headers).json() == expected
+    assert client.get(f"/api/events/{expected[0]['id']}", headers=headers).json() == expected[0]
 
 
 def test_seeding_twice_does_not_duplicate(client, login):

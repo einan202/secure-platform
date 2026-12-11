@@ -15,10 +15,10 @@ def attempt(client, email, password):
     return client.post("/api/auth/login", json={"email": email, "password": password})
 
 
-def test_login_returns_token_and_user_without_secrets(client):
+def test_login_returns_the_contract_shape(client):
     body = attempt(client, "admin@penguwave.io", "Admin#Test1").json()
     assert body["token"]
-    assert body["user"] == {"id": "usr-001", "email": "admin@penguwave.io", "role": "admin", "status": "active"}
+    assert body["user"] == {"id": "usr-001", "email": "admin@penguwave.io", "role": "admin"}
 
 
 def test_email_is_case_insensitive(client):

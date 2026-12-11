@@ -49,13 +49,21 @@ class UserOut(BaseModel):
     status: Status
 
 
+class LoginUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    role: Role
+
+
 class LoginResponse(BaseModel):
     token: str
-    user: UserOut
+    user: LoginUser
 
 
 class EventOut(BaseModel):
-    """Public shape of an event: server names only, no IP addresses."""
+    """An event as docs/api_contract.md shows it, plus userId."""
 
     id: str
     timestamp: datetime
@@ -63,6 +71,7 @@ class EventOut(BaseModel):
     title: str
     description: str
     assetHostname: str
-    sourceName: str
+    assetIp: str
+    sourceIp: str
     tags: list[str]
     userId: str | None
