@@ -154,6 +154,39 @@ describe("temporary password", () => {
   });
 });
 
+describe("rate limit and server errors", () => {
+  const blocked = "Too many login attempts. Try again later.";
+
+  it("shows the block message on the login form", async () => {
+    fakeApi({ "POST /api/auth/login": [429, { error: blocked }] });
+    open("/events");
+    fireEvent.change(screen.getByPlaceholderText("you@company.com"), { target: { value: "a@b.io" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(blocked);
+    expect(localStorage.getItem("token")).toBeNull();
+  });
+
+  it.each([
+    [400, "Current password is incorrect"],
+    [429, "Too many attempts. Try again later."],
+  ])("stays on the password form after a %s answer", async (status, message) => {
+    localStorage.setItem("token", "t");
+    fakeApi({
+      "GET /api/auth/me": [200, { ...user("viewer"), mustChangePassword: true }],
+      "POST /api/auth/change-password": [status, { error: message }],
+    });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    for (const [label, value] of [["Current password", "Wrong#123"], ["New password", "Chosen#456"], ["Repeat new password", "Chosen#456"]]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(localStorage.getItem("token")).toBe("t");
+  });
+});
+
 describe("markup in data is shown as text", () => {
   it("in an event description", async () => {
     signedInAs("analyst");

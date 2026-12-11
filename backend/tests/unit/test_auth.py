@@ -48,3 +48,21 @@ def test_change_password(client, signed_in, current, new, status):
     response = client.post("/api/auth/change-password", json={"currentPassword": current, "newPassword": new})
 
     assert response.status_code == status
+
+
+def test_five_bad_passwords_block_even_the_right_one(client):
+    def sign_in(password):
+        return client.post("/api/auth/login", json={"email": "analyst@penguwave.io", "password": password})
+
+    assert [sign_in("Wrong#123").status_code for _ in range(5)] == [401] * 5
+    assert sign_in("Right#123").status_code == 429
+
+
+def test_five_bad_current_passwords_block_the_change(client, signed_in):
+    signed_in("analyst").password_hash = hash_password("Right#123")
+
+    def change(current):
+        return client.post("/api/auth/change-password", json={"currentPassword": current, "newPassword": "Fresh#456"})
+
+    assert [change("Wrong#123").status_code for _ in range(5)] == [400] * 5
+    assert change("Right#123").status_code == 429

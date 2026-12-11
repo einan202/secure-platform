@@ -123,6 +123,8 @@ def test_login_is_rate_limited(api, temp_user):
     # A different forged X-Forwarded-For each time must not avoid the limit.
     codes = [api.post("/api/auth/login", json=wrong, headers={"X-Forwarded-For": f"9.9.9.{n}"}).status_code for n in range(6)]
     assert codes == [401] * 5 + [429]
+    right = api.post("/api/auth/login", json={"email": temp_user["email"], "password": PASSWORD})
+    assert right.status_code == 429  # blocked even with the right password
 
 
 def test_first_login_requires_a_new_password(api, admin, temp_user):
@@ -133,3 +135,17 @@ def test_first_login_requires_a_new_password(api, admin, temp_user):
         assert api.get("/api/events", headers=headers).json() == {"error": "Password change required"}
     finally:
         api.delete(f"/api/users/{created.json()['id']}", headers=admin)
+
+
+def test_change_password(api, temp_user):
+    headers = sign_in(api, temp_user["email"], PASSWORD)
+
+    def change(current, new):
+        return api.post("/api/auth/change-password", headers=headers,
+                        json={"currentPassword": current, "newPassword": new})
+
+    assert change("Wrong#123", "Another#456").json() == {"error": "Current password is incorrect"}
+    assert change(PASSWORD, "weak").status_code == 400
+    assert change(PASSWORD, "Another#456").status_code == 200
+    assert api.get("/api/auth/me", headers=headers).status_code == 401  # the old token stops working
+    sign_in(api, temp_user["email"], "Another#456")

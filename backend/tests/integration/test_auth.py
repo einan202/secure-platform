@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth import create_token
 from app.db import get_engine
 from app.models import User
+from app.rate_limit import login_limiter
 
 
 def attempt(client, email, password):
@@ -160,3 +161,14 @@ def test_attempts_blocked_for_one_email_do_not_use_up_the_address_cap(client):
     for _ in range(40):
         attempt(client, "analyst@penguwave.io", "wrong")
     assert attempt(client, "viewer@penguwave.io", "Viewer#Test1").status_code == 200
+
+
+def test_bad_passwords_block_only_until_the_window_passes(client, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(login_limiter, "_clock", lambda: now[0])
+    for _ in range(5):
+        attempt(client, "analyst@penguwave.io", "wrong")
+    now[0] += 299
+    assert attempt(client, "analyst@penguwave.io", "Analyst#Test1").status_code == 429
+    now[0] += 1
+    assert attempt(client, "analyst@penguwave.io", "Analyst#Test1").status_code == 200

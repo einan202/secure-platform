@@ -81,3 +81,12 @@ def test_change_requires_a_token(client):
 
 def test_seeded_users_are_not_forced_to_change(client, login):
     assert "mustChangePassword" not in client.get("/api/auth/me", headers=login("viewer")).json()
+
+
+def test_a_blocked_change_keeps_the_session_and_the_temporary_password(client, new_user):
+    headers = bearer(new_user())
+    for _ in range(5):
+        change(client, headers, current="Wrong#123")
+    assert change(client, headers).status_code == 429  # even with the right current password
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    assert sign_in(client).status_code == 200  # nothing was changed
