@@ -121,6 +121,7 @@ Users can neither read other users' data nor perform actions their role does not
 | Failed logins per address, any email | API | 30 in 5 minutes; successes do not count | 429, `Retry-After` |
 | Wrong current password on change, per address and user | API | 5 in 5 minutes | 429, `Retry-After` |
 | All API requests per address | nginx | 120 a minute (2 a second), bursts of 40 | 429, `Retry-After` |
+| CORS preflight (`OPTIONS`) requests per address | nginx | 60 a minute, bursts of 20; browsers cache preflights, so normal use sends few | 429, `Retry-After` |
 
 Login values come from `LOGIN_*` in `.env`; the nginx values are in `nginx.conf.template`.
 

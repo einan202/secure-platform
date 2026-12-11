@@ -24,6 +24,7 @@
 | nginx replaces `X-Forwarded-For`, and the API port is not published | The login limits see the real client address, which cannot be forged |
 | Admin-created users must change their password at first login; seeded users do not | The admin knows the temporary password; seeded passwords are random |
 | The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |
+| CORS preflights have their own nginx limit (60 a minute) instead of none | Exempting them let anyone bypass the request limit |
 
 ## Roles and permissions
 

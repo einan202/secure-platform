@@ -16,10 +16,15 @@ server {
 
 # --- The API, behind a request limit ---
 
-# CORS preflights get an empty key, which nginx does not limit.
+# CORS preflights have their own, smaller limit. Browsers cache them, so normal use sends few.
+# A request that does not belong to a zone gets an empty key, which nginx does not count.
 map $request_method $limit_key {
     OPTIONS "";
     default $binary_remote_addr;
+}
+map $request_method $preflight_key {
+    OPTIONS $binary_remote_addr;
+    default "";
 }
 # The frontend origins that may read the 429 answer.
 map $http_origin $limited_origin {
@@ -29,6 +34,8 @@ map $http_origin $limited_origin {
 }
 # 120 requests a minute per address (2 a second), with bursts of up to 40.
 limit_req_zone $limit_key zone=api:1m rate=120r/m;
+# 60 preflights a minute per address, with bursts of up to 20.
+limit_req_zone $preflight_key zone=preflight:1m rate=60r/m;
 
 server {
     listen 3001;
@@ -37,6 +44,7 @@ server {
 
     location / {
         limit_req zone=api burst=40 nodelay;
+        limit_req zone=preflight burst=20 nodelay;
         limit_req_status 429;
         error_page 429 = @limited;
 

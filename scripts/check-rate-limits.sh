@@ -7,17 +7,18 @@ cd "$(dirname "$0")/.."
 docker compose exec -T backend python - <<'PY'
 import json, time, uuid, urllib.request, urllib.error
 
-def status(url, body=None):
+def status(url, body=None, method=None):
     request = urllib.request.Request(url, json.dumps(body).encode() if body else None,
-                                     {"Content-Type": "application/json"})
+                                     {"Content-Type": "application/json", "Origin": "http://localhost:8088",
+                                      "Access-Control-Request-Method": "GET"}, method=method)
     try:
         return urllib.request.urlopen(request).status
     except urllib.error.HTTPError as error:
         return error.code
 
-def until_blocked(url, bodies):
+def until_blocked(url, bodies, method=None):
     for count, body in enumerate(bodies):
-        if status(url, body) == 429:
+        if status(url, body, method) == 429:
             return count
     return None
 
@@ -32,6 +33,11 @@ start = time.time()
 count = until_blocked("http://frontend:3001/api/health", [None] * 200)
 print(f"\nnginx limit: blocked after {count} requests in {time.time() - start:.1f}s" if count is not None
       else "\nnginx limit: NOT blocked")
+
+# 3. nginx limit on CORS preflights (OPTIONS), which has its own, smaller allowance
+count = until_blocked("http://frontend:3001/api/events", [None] * 200, "OPTIONS")
+print(f"nginx preflight limit: blocked after {count} requests" if count is not None
+      else "nginx preflight limit: NOT blocked")
 PY
 
 set -a; . ./.env; set +a
