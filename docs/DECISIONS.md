@@ -74,3 +74,17 @@ With any cookie, injected script can no longer copy the token but can still send
 | **Total** | **about 35** |
 
 Plus about 15 to 20 minutes of review and browser checks. Existing sessions end at the upgrade; users and events are unaffected.
+
+## Differences from the API contract
+
+The contract calls its response shapes and status codes suggestions. Base URL is unchanged: `http://localhost:3001`.
+
+| Difference | Reason |
+|---|---|
+| Non-admins get only their own events | The assignment forbids access to other users' data |
+| Events include `userId` | Matches the starter code; we want to change this later |
+| Viewers get no `assetIp` or `sourceIp` | Role restriction, see Roles and permissions |
+| New `POST /api/auth/change-password`; `mustChangePassword` in login and me while true; 403 until changed | A temporary password known to the admin must not give access |
+| 429 for repeated failed logins and too many requests | Slows password guessing and floods |
+| 400 for unknown fields, weak passwords and changes to your own admin account | Stops extra values being slipped in and keeps a working admin |
+| New `GET /api/health` | Used by Docker to check the backend |
