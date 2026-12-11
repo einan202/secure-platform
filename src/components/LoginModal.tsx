@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../useAuth";
+import { LogoIcon } from "./Icons";
 
 export default function LoginModal() {
   const { login } = useAuth();
@@ -21,39 +22,47 @@ export default function LoginModal() {
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <h2>Sign In</h2>
-        <p style={{ color: "#666", marginBottom: 20, fontSize: 14 }}>
-          Enter your credentials to access PenguWave
-        </p>
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: 12 }}>
-            <label>Email</label>
+    <main className="auth">
+      <div className="auth-card">
+        <div className="brand">
+          <span className="brand-mark">
+            <LogoIcon />
+          </span>
+          PenguWave
+        </div>
+        <h1 className="auth-title">Sign in</h1>
+        <p className="auth-subtitle">Use your PenguWave account to review security events.</p>
+        <form className="form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span className="field-label">Email</span>
             <input
+              className="input"
               type="email"
               required
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
             />
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <label>Password</label>
+          </label>
+          <label className="field">
+            <span className="field-label">Password</span>
             <input
+              className="input"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
             />
-          </div>
-          {error && <p role="alert" style={{ color: "red", marginBottom: 12 }}>{error}</p>}
-          <button type="submit" className="btn-primary" style={{ width: "100%" }} disabled={busy}>
+          </label>
+          {error && <p role="alert" className="alert">{error}</p>}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
             Sign In
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

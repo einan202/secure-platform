@@ -205,6 +205,68 @@ describe("deleting a user needs a confirmation", () => {
   });
 });
 
+describe("events table controls", () => {
+  const calm = { ...event, id: "evt-2", severity: "MEDIUM", title: "Calm", description: "ok" };
+
+  function openEvents() {
+    localStorage.setItem("token", "t");
+    fakeApi({
+      "GET /api/auth/me": [200, user("analyst")],
+      "GET /api/events": [200, [event, calm]],
+      "GET /api/events/evt-1": [200, event],
+    });
+    open("/events");
+  }
+
+  it("filters by severity with the buttons", async () => {
+    openEvents();
+    await screen.findByRole("cell", { name: "Calm" });
+    fireEvent.click(screen.getByRole("button", { name: "High" }));
+    expect(screen.getByRole("button", { name: "High" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("cell", { name: "Calm" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "Alert" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Medium" }));
+    expect(screen.queryByRole("cell", { name: "Alert" })).toBeNull();
+    expect(screen.getByRole("cell", { name: "Calm" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getAllByRole("row")).toHaveLength(3); // header and two events
+  });
+
+  it("opens an event from its title button, which keyboards and screen readers can reach", async () => {
+    openEvents();
+    const title = await screen.findByRole("button", { name: "Alert" });
+    fireEvent.click(title);
+    expect(await screen.findByRole("heading", { name: "Alert" })).toBeTruthy();
+    expect(title.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("closes the details with Escape and returns focus to the title button", async () => {
+    openEvents();
+    const title = await screen.findByRole("button", { name: "Alert" });
+    fireEvent.click(title);
+    await screen.findByRole("button", { name: "Close" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(title));
+  });
+
+  it("returns focus to the title button after the Close button too", async () => {
+    openEvents();
+    const title = await screen.findByRole("button", { name: "Alert" });
+    fireEvent.click(title);
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() => expect(document.activeElement).toBe(title));
+  });
+
+  it("ignores other keys", async () => {
+    openEvents();
+    fireEvent.click(await screen.findByRole("button", { name: "Alert" }));
+    await screen.findByRole("button", { name: "Close" });
+    fireEvent.keyDown(document, { key: "a" });
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+  });
+});
+
 describe("rate limit and server errors", () => {
   const blocked = "Too many login attempts. Try again later.";
 

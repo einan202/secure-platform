@@ -1,34 +1,50 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../useAuth";
+import Avatar from "./Avatar";
+import { EventsIcon, LogoIcon, LogoutIcon, UsersIcon } from "./Icons";
+
+const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? "nav-link active" : "nav-link");
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const location = useLocation();
 
   return (
-    <nav className="navbar">
-      <div className="navbar-brand">
-        <Link to="/events" style={{ textDecoration: "none", color: "inherit" }}>
-          PenguWave 🐧
-        </Link>
-      </div>
-      <div className="navbar-links">
-        <Link
-          to="/events"
-          className={location.pathname.startsWith("/events") ? "active" : ""}
-        >
+    <aside className="sidebar">
+      <Link to="/events" className="brand">
+        <span className="brand-mark">
+          <LogoIcon />
+        </span>
+        PenguWave
+      </Link>
+
+      <nav className="nav" aria-label="Main">
+        <NavLink to="/events" className={linkClass}>
+          <EventsIcon />
           Events
-        </Link>
+        </NavLink>
         {user?.role === "admin" && (
-          <Link to="/users" className={location.pathname === "/users" ? "active" : ""}>
+          <NavLink to="/users" className={linkClass}>
+            <UsersIcon />
             Users
-          </Link>
+          </NavLink>
         )}
-        <span>{user?.email}</span>
-        <button onClick={logout} className="navbar-login-btn">
-          Logout
-        </button>
-      </div>
-    </nav>
+      </nav>
+
+      {user && (
+        <div className="sidebar-footer">
+          <div className="account">
+            <Avatar email={user.email} role={user.role} />
+            <div className="account-text">
+              <div className="account-email">{user.email}</div>
+              <div className="account-role">{user.role}</div>
+            </div>
+          </div>
+          <button onClick={logout} className="btn btn-sm">
+            <LogoutIcon />
+            Log out
+          </button>
+        </div>
+      )}
+    </aside>
   );
 }
