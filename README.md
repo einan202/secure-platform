@@ -10,7 +10,7 @@ Related documents: [threats](THREATS.md), [decisions](docs/DECISIONS.md), [testi
 Needs Docker, `openssl` for the setup script, and free ports 8088 and 3001 (changeable in `.env`).
 
 ```bash
-./scripts/setup-env.sh          # creates .env with random secrets, once
+./scripts/setup-env.sh          # creates .env with random secrets, database user and name, once
 docker compose up -d --build --wait
 ```
 

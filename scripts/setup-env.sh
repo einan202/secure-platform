@@ -15,4 +15,5 @@ sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(random 24)|" \
     -e "s|^SEED_ANALYST_PASSWORD=.*|SEED_ANALYST_PASSWORD=$(password)|" \
     -e "s|^SEED_VIEWER_PASSWORD=.*|SEED_VIEWER_PASSWORD=$(password)|" \
     .env.example > .env
+printf 'POSTGRES_USER=app_%s\nPOSTGRES_DB=db_%s\n' "$(random 4)" "$(random 4)" >> .env
 echo "Created .env. The seeded users' passwords are in it (SEED_*_PASSWORD)."
