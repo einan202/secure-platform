@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { getEvents, login, logout, setUnauthorizedHandler } from "../api";
+import {
+  createUser, deleteUser, getEvent, getEvents, getMe, getUsers, login, logout, setUnauthorizedHandler, updateUser,
+} from "../api";
 import { fakeApi } from "./fakeApi";
 
 describe("api wrapper", () => {
@@ -16,6 +18,25 @@ describe("api wrapper", () => {
     const fetchMock = fakeApi({});
     await expect(getEvents()).rejects.toThrow("VITE_API_URL is not set");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const newUser = { email: "a@b.io", password: "Right#123", role: "viewer" };
+  it.each([
+    ["POST", "/api/auth/login", () => login("a@b.io", "pw"), { email: "a@b.io", password: "pw" }],
+    ["POST", "/api/auth/logout", () => logout(), undefined],
+    ["GET", "/api/auth/me", () => getMe(), undefined],
+    ["GET", "/api/events", () => getEvents(), undefined],
+    ["GET", "/api/events/evt-1", () => getEvent("evt-1"), undefined],
+    ["GET", "/api/users", () => getUsers(), undefined],
+    ["POST", "/api/users", () => createUser(newUser), newUser],
+    ["PATCH", "/api/users/usr-1", () => updateUser("usr-1", { status: "disabled" }), { status: "disabled" }],
+    ["DELETE", "/api/users/usr-1", () => deleteUser("usr-1"), undefined],
+  ])("calls %s %s as the contract says", async (method, path, call, body) => {
+    const fetchMock = fakeApi({ [`${method} ${path}`]: [200, {}] });
+    await call();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect([init.method, url]).toEqual([method, `http://api.test${path}`]);
+    expect(init.body && JSON.parse(init.body as string)).toEqual(body);
   });
 
   it("does not store a token when login fails", async () => {

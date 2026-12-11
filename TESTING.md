@@ -2,11 +2,13 @@
 
 | Suite | What it covers | Command |
 |---|---|---|
-| Backend unit | Password rule and hashing (no database) | `docker compose run --rm --build backend-tests pytest tests/unit -v -p no:cacheprovider` |
+| Backend unit | Password rule, hashing, and every contract endpoint with a fake database | `docker compose run --rm --build backend-tests pytest tests/unit -v -p no:cacheprovider` |
 | Backend unit + integration | The above plus the API against PostgreSQL | `docker compose run --rm --build backend-tests` |
+| Live API calls | Real HTTP requests to the running backend, one test per contract endpoint | `docker compose run --rm --build live-tests` |
 | Frontend (npm) | API wrapper, route guards, role and status changes, markup shown as text | `npm test` |
 
 Run `./scripts/setup-env.sh` once first. Integration tests use their own database, `penguwave_test`, and refuse to drop tables anywhere else.
+Live tests use the real database and delete the temporary user they create. They need the seeded admin password to be unchanged.
 There are no browser end-to-end tests yet.
 
 ## Edge cases

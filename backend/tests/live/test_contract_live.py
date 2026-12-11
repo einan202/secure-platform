@@ -1,0 +1,101 @@
+"""Real HTTP calls to the running backend container, one per endpoint in docs/api_contract.md.
+
+Run: docker compose run --rm --build live-tests
+Uses the real database. Everything it writes belongs to a temporary user that it deletes.
+"""
+
+import os
+import uuid
+
+import httpx
+import pytest
+
+USER_FIELDS = {"id", "email", "role", "status"}
+EVENT_FIELDS = {"id", "timestamp", "severity", "title", "description",
+                "assetHostname", "assetIp", "sourceIp", "tags", "userId"}
+PASSWORD = "Live#Test123"
+
+
+@pytest.fixture(scope="module")
+def api():
+    with httpx.Client(base_url=os.environ["API_URL"], timeout=10) as client:
+        yield client
+
+
+def sign_in(api, email, password):
+    response = api.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.fixture(scope="module")
+def admin(api):
+    return sign_in(api, "admin@penguwave.io", os.environ["LIVE_ADMIN_PASSWORD"])
+
+
+@pytest.fixture
+def temp_user(api, admin):
+    email = f"live-{uuid.uuid4().hex[:8]}@penguwave.io"
+    response = api.post("/api/users", headers=admin, json={"email": email, "password": PASSWORD, "role": "viewer"})
+    assert response.status_code == 201, response.text
+    yield response.json()
+    api.delete(f"/api/users/{response.json()['id']}", headers=admin)
+
+
+def test_post_login(api, temp_user):
+    ok = api.post("/api/auth/login", json={"email": temp_user["email"], "password": PASSWORD})
+    assert ok.status_code == 200 and set(ok.json()["user"]) == {"id", "email", "role"}
+    bad = api.post("/api/auth/login", json={"email": temp_user["email"], "password": "wrong"})
+    assert (bad.status_code, bad.json()) == (401, {"error": "Invalid email or password"})
+
+
+def test_post_logout(api, temp_user):
+    headers = sign_in(api, temp_user["email"], PASSWORD)
+    assert api.post("/api/auth/logout", headers=headers).json() == {"message": "Logged out"}
+    assert api.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_get_me(api, temp_user):
+    assert api.get("/api/auth/me", headers=sign_in(api, temp_user["email"], PASSWORD)).json() == temp_user
+    assert api.get("/api/auth/me").json() == {"error": "Authentication required"}
+
+
+def test_get_events(api, admin, temp_user):
+    events = api.get("/api/events", headers=admin).json()
+    assert events and set(events[0]) == EVENT_FIELDS
+    assert api.get("/api/events", headers=sign_in(api, temp_user["email"], PASSWORD)).json() == []
+    assert api.get("/api/events").status_code == 401
+
+
+def test_get_event_by_id(api, admin, temp_user):
+    event_id = api.get("/api/events", headers=admin).json()[0]["id"]
+    assert set(api.get(f"/api/events/{event_id}", headers=admin).json()) == EVENT_FIELDS
+    someone_else = api.get(f"/api/events/{event_id}", headers=sign_in(api, temp_user["email"], PASSWORD))
+    assert (someone_else.status_code, someone_else.json()) == (404, {"error": "Event not found"})
+
+
+def test_get_users(api, admin, temp_user):
+    users = api.get("/api/users", headers=admin).json()
+    assert temp_user in users and all(set(u) == USER_FIELDS for u in users)
+    forbidden = api.get("/api/users", headers=sign_in(api, temp_user["email"], PASSWORD))
+    assert forbidden.status_code == 403
+
+
+def test_post_users(api, admin, temp_user):
+    assert set(temp_user) == USER_FIELDS  # created with 201 by the fixture
+    weak = api.post("/api/users", headers=admin, json={"email": "weak@penguwave.io", "password": "abc", "role": "viewer"})
+    assert weak.status_code == 400 and list(weak.json()) == ["error"]
+
+
+def test_patch_user(api, admin, temp_user):
+    changed = api.patch(f"/api/users/{temp_user['id']}", headers=admin, json={"role": "analyst"})
+    assert changed.status_code == 200 and changed.json() == {**temp_user, "role": "analyst"}
+    missing = api.patch("/api/users/nope", headers=admin, json={"role": "analyst"})
+    assert (missing.status_code, missing.json()) == (404, {"error": "User not found"})
+
+
+def test_delete_user(api, admin, temp_user):
+    url = f"/api/users/{temp_user['id']}"
+    assert api.delete(url, headers=admin).json() == {"message": "User deleted"}
+    again = api.delete(url, headers=admin)
+    assert (again.status_code, again.json()) == (404, {"error": "User not found"})

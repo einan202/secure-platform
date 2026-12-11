@@ -63,5 +63,21 @@ services:
       db:
         condition: service_healthy
 
+  # Real HTTP calls to the running backend: docker compose run --rm --build live-tests
+  live-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    command: ["pytest", "tests/live", "-v", "-p", "no:cacheprovider"]
+    environment:
+      <<: *backend-env
+      API_URL: http://backend:3001
+      LIVE_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   db-data:
