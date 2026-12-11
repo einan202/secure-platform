@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createUser, deleteUser, getUsers } from "../api";
+import { createUser, deleteUser, getUsers, updateUser } from "../api";
 import { User } from "../types";
 
 export default function UsersPage() {
@@ -30,6 +30,16 @@ export default function UsersPage() {
       setError((err as Error).message);
     }
     // Re-read in every case: after a timeout the user may or may not exist.
+    await reload();
+  };
+
+  const handleUpdate = async (id: string, changes: { role?: string; status?: string }) => {
+    setError("");
+    try {
+      await updateUser(id, changes);
+    } catch (err) {
+      setError((err as Error).message);
+    }
     await reload();
   };
 
@@ -110,11 +120,26 @@ export default function UsersPage() {
           {users.map((user) => (
             <tr key={user.id}>
               <td>{user.email}</td>
-              <td>{user.role}</td>
+              <td>
+                <select
+                  aria-label={`Role of ${user.email}`}
+                  value={user.role}
+                  onChange={(e) => handleUpdate(user.id, { role: e.target.value })}
+                >
+                  <option value="admin">admin</option>
+                  <option value="analyst">analyst</option>
+                  <option value="viewer">viewer</option>
+                </select>
+              </td>
               <td>
                 <span style={{ color: user.status === "active" ? "green" : "#999" }}>
                   {user.status}
-                </span>
+                </span>{" "}
+                <button
+                  onClick={() => handleUpdate(user.id, { status: user.status === "active" ? "disabled" : "active" })}
+                >
+                  {user.status === "active" ? "Disable" : "Enable"}
+                </button>
               </td>
               <td>
                 <a

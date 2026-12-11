@@ -5,7 +5,8 @@ export interface SecurityEvent {
   title: string;
   description: string;
   assetHostname: string;
-  sourceName: string;
+  assetIp: string;
+  sourceIp: string;
   tags: string[];
   userId: string | null;
 }

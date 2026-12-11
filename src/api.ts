@@ -57,9 +57,9 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export async function login(email: string, password: string): Promise<User> {
+export async function login(email: string, password: string) {
   clearToken();
-  const data = await api<{ token: string; user: User }>("/api/auth/login", "POST", { email, password });
+  const data = await api<{ token: string; user: Pick<User, "id" | "email" | "role"> }>("/api/auth/login", "POST", { email, password });
   localStorage.setItem(TOKEN_KEY, data.token);
   return data.user;
 }
@@ -74,7 +74,10 @@ export async function logout() {
 
 export const getMe = () => api<User>("/api/auth/me");
 export const getEvents = () => api<SecurityEvent[]>("/api/events");
+export const getEvent = (id: string) => api<SecurityEvent>(`/api/events/${encodeURIComponent(id)}`);
 export const getUsers = () => api<User[]>("/api/users");
 export const createUser = (user: { email: string; password: string; role: string }) =>
   api<User>("/api/users", "POST", user);
+export const updateUser = (id: string, changes: { role?: string; status?: string }) =>
+  api<User>(`/api/users/${encodeURIComponent(id)}`, "PATCH", changes);
 export const deleteUser = (id: string) => api(`/api/users/${encodeURIComponent(id)}`, "DELETE");

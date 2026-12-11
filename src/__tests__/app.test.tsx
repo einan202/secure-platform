@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import App from "../App";
@@ -9,7 +9,7 @@ const user = (role: string) => ({ id: "usr-1", email: `${role}@penguwave.io`, ro
 const hostile = '<img src="x" onerror="window.hacked=1">';
 const event = {
   id: "evt-1", timestamp: "2025-02-18T14:32:01Z", severity: "HIGH", title: "Alert", description: hostile,
-  assetHostname: "web-01", sourceName: "external-host-1", tags: [], userId: "usr-1",
+  assetHostname: "web-01", assetIp: "10.0.0.1", sourceIp: "203.0.113.9", tags: [], userId: "usr-1",
 };
 
 function open(path: string) {
@@ -27,6 +27,8 @@ function signedInAs(role: string) {
   return fakeApi({
     "GET /api/auth/me": [200, user(role)],
     "GET /api/events": [200, [event]],
+    "GET /api/events/evt-1": [200, event],
+    "PATCH /api/users/usr-1": [200, user("admin")],
     "GET /api/users": [200, [user("admin")]],
   });
 }
@@ -62,6 +64,21 @@ describe("access", () => {
     expect(screen.queryByRole("columnheader", { name: "Password" })).toBeNull();
   });
 
+  it.each([
+    ["role", () => fireEvent.change(screen.getByRole("combobox", { name: /Role of/ }), { target: { value: "viewer" } }), { role: "viewer" }],
+    ["status", () => fireEvent.click(screen.getByRole("button", { name: "Disable" })), { status: "disabled" }],
+  ])("changes a user's %s with PATCH", async (_, act, body) => {
+    const fetchMock = signedInAs("admin");
+    open("/users");
+    await screen.findByRole("cell", { name: "admin@penguwave.io" });
+    act();
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init.method === "PATCH");
+      expect(patch?.[0]).toBe("http://api.test/api/users/usr-1");
+      expect(JSON.parse(patch?.[1].body as string)).toEqual(body);
+    });
+  });
+
   it("shows the server's message when login fails", async () => {
     fakeApi({ "POST /api/auth/login": [401, { error: "Invalid email or password" }] });
     open("/events");
@@ -77,7 +94,7 @@ describe("markup in data is shown as text", () => {
     signedInAs("analyst");
     open("/events");
     fireEvent.click(await screen.findByRole("cell", { name: "Alert" }));
-    expect(screen.getByText(hostile)).toBeTruthy();
+    expect(await screen.findByText(hostile)).toBeTruthy();
     expect(document.querySelector("img")).toBeNull();
   });
 

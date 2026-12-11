@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getEvents } from "../api";
+import { getEvent, getEvents } from "../api";
 import { SecurityEvent } from "../types";
 
 export default function EventsPage() {
@@ -17,6 +17,13 @@ export default function EventsPage() {
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  const openEvent = (id: string) => {
+    setError("");
+    getEvent(id)
+      .then(setSelectedEvent)
+      .catch((err: Error) => setError(err.message));
+  };
 
   const filtered = events.filter((e) => {
     const matchesSearch =
@@ -72,7 +79,7 @@ export default function EventsPage() {
             <th>Severity</th>
             <th>Title</th>
             <th>Asset</th>
-            <th>Source</th>
+            <th>Source IP</th>
             <th>Timestamp</th>
           </tr>
         </thead>
@@ -80,7 +87,7 @@ export default function EventsPage() {
           {filtered.map((event) => (
             <tr
               key={event.id}
-              onClick={() => setSelectedEvent(event)}
+              onClick={() => openEvent(event.id)}
               style={{ cursor: "pointer" }}
             >
               <td style={{ color: severityColor(event.severity), fontWeight: 600 }}>
@@ -91,7 +98,7 @@ export default function EventsPage() {
                 {event.assetHostname}
               </td>
               <td style={{ fontFamily: "monospace", fontSize: 13 }}>
-                {event.sourceName}
+                {event.sourceIp}
               </td>
               <td style={{ fontSize: 13 }}>
                 {new Date(event.timestamp).toLocaleString()}
@@ -141,10 +148,10 @@ export default function EventsPage() {
           {/* Rendered as text: event content can be attacker controlled. */}
           <p style={{ whiteSpace: "pre-wrap" }}>{selectedEvent.description}</p>
           <p>
-            <strong>Asset:</strong> {selectedEvent.assetHostname}
+            <strong>Asset:</strong> {selectedEvent.assetHostname} ({selectedEvent.assetIp})
           </p>
           <p>
-            <strong>Source:</strong> {selectedEvent.sourceName}
+            <strong>Source IP:</strong> {selectedEvent.sourceIp}
           </p>
           <p>
             <strong>Tags:</strong> {selectedEvent.tags.join(", ")}

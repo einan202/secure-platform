@@ -1,10 +1,9 @@
 import { ReactNode, useEffect, useState } from "react";
 import * as api from "./api";
-import { User } from "./types";
-import { AuthContext } from "./useAuth";
+import { AuthContext, SessionUser } from "./useAuth";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(api.hasToken);
 
   useEffect(() => {
