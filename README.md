@@ -110,7 +110,7 @@ Users can neither read other users' data nor perform actions their role does not
 - **Other users' events:** queries filter by owner in the database. Asking for another user's event returns 404, the same as a missing one, so IDs cannot be probed.
 - **User management:** every `/api/users` route requires the admin role (403 otherwise), so no one can promote themselves.
 - **Admin accounts:** admins cannot delete, disable or change the role of their own account.
-- **IP addresses:** a viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
+- **IP addresses:** a viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`. This covers IPv4 (also written `203[.]0[.]113[.]9`), IPv6 and `0x` hex forms; bare decimal numbers are not recognised.
 - **Raw event data and download** are hidden from viewers by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
 
 ## Rate limits

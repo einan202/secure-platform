@@ -25,6 +25,7 @@
 | Admin-created users must change their password at first login; seeded users do not | The admin knows the temporary password; seeded passwords are random |
 | The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |
 | CORS preflights have their own nginx limit (60 a minute) instead of none | Exempting them let anyone bypass the request limit |
+| Viewer IP masking covers IPv4 (also defanged), IPv6 and `0x` hex, not bare decimal numbers | Decimal numbers cannot be told from other numbers; listed as a limit |
 
 ## Roles and permissions
 
