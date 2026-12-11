@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../useAuth";
+import { CheckIcon, DotIcon, LogoIcon, LogoutIcon } from "./Icons";
 
 // Mirrors the server's rule, which stays the one that decides.
 const REQUIREMENTS: [string, (p: string) => boolean][] = [
@@ -34,48 +35,56 @@ export default function ChangePassword() {
   };
 
   const field = (label: string, value: string, onChange: (v: string) => void, autoComplete: string) => (
-    <div style={{ marginBottom: 12 }}>
-      <label>
-        {label}
-        <input
-          type="password"
-          required
-          maxLength={128}
-          autoComplete={autoComplete}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </label>
-    </div>
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input
+        className="input"
+        type="password"
+        required
+        maxLength={128}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
   );
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <h2>Set a new password</h2>
-        <p style={{ marginBottom: 12 }}>Your password is temporary. Choose a new one to continue.</p>
-        <p style={{ fontWeight: 600, marginBottom: 4 }}>The new password needs:</p>
-        <ul style={{ listStyle: "none", marginBottom: 16, lineHeight: 1.7 }}>
+    <main className="auth">
+      <div className="auth-card">
+        <div className="brand">
+          <span className="brand-mark">
+            <LogoIcon />
+          </span>
+          PenguWave
+        </div>
+        <h1 className="auth-title">Set a new password</h1>
+        <p className="auth-subtitle">Your password is temporary. Choose a new one to continue.</p>
+        <ul className="checklist">
+          <li className="checklist-title">The new password needs:</li>
           {REQUIREMENTS.map(([label, met]) => (
-            <li key={label} style={{ color: met(next) ? "green" : "#666" }}>
-              <span aria-hidden="true">{met(next) ? "✓" : "○"}</span> {label}
+            <li key={label} className={met(next) ? "met" : undefined}>
+              {met(next) ? <CheckIcon /> : <DotIcon />} {label}
               <span className="visually-hidden">{met(next) ? " (done)" : " (missing)"}</span>
             </li>
           ))}
         </ul>
-        <form onSubmit={handleSubmit}>
+        <form className="form" onSubmit={handleSubmit}>
           {field("Current password", current, setCurrent, "current-password")}
           {field("New password", next, setNext, "new-password")}
           {field("Repeat new password", confirm, setConfirm, "new-password")}
-          {error && <p role="alert" style={{ color: "red", marginBottom: 12 }}>{error}</p>}
-          <button type="submit" className="btn-primary" style={{ width: "100%" }} disabled={busy}>
+          {error && <p role="alert" className="alert">{error}</p>}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
             Set password
           </button>
         </form>
-        <button onClick={logout} className="navbar-login-btn" style={{ marginTop: 12 }}>
-          Logout
-        </button>
+        <div className="auth-footer">
+          <button onClick={logout} className="btn btn-sm">
+            <LogoutIcon />
+            Log out
+          </button>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

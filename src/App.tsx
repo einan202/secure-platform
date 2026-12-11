@@ -10,16 +10,16 @@ import { useAuth } from "./useAuth";
 function App() {
   const { user, loading } = useAuth();
 
-  if (loading) return <p style={{ padding: 24 }}>Loading...</p>;
+  if (loading) return <p className="loading-screen">Loading…</p>;
   // Signed-out visitors get the login form and nothing else. The API enforces the same.
   if (!user) return <LoginModal />;
   // A temporary password allows nothing else. The API enforces the same.
   if (user.mustChangePassword) return <ChangePassword />;
 
   return (
-    <>
+    <div className="app">
       <Navbar />
-      <div className="container">
+      <main className="main">
         <Routes>
           <Route path="/" element={<Navigate to="/events" replace />} />
           <Route path="/events" element={<EventsPage />} />
@@ -29,8 +29,8 @@ function App() {
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </div>
-    </>
+      </main>
+    </div>
   );
 }
 
