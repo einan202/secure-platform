@@ -31,6 +31,8 @@ For frontend development with reload: `npm install && npm run dev` (http://local
 - The user is reloaded on every request, so disabling, deleting or demoting an account applies at once.
 - Logout and disabling raise the user's token version, which rejects earlier tokens.
 - Every failed login gets the same message, and is logged without the password.
+- Failed logins are limited, see Rate limits.
+- The API and the frontend send security headers, including a Content-Security-Policy.
 
 ## Authorization
 Enforced by the API. Hidden links and guarded routes in the frontend are only for usability.
@@ -38,14 +40,29 @@ Enforced by the API. Hidden links and guarded routes in the frontend are only fo
 - Event queries filter by owner in the database. Another user's event returns 404.
 - Admins cannot delete, disable or demote themselves.
 
+## Rate limits
+
+| Limit | Where | Value | Answer |
+|---|---|---|---|
+| Failed logins per address and email | API | 5 in 5 minutes; a success resets it | 429, `Retry-After` |
+| Failed logins per address, any email | API | 30 in 5 minutes; successes do not count | 429, `Retry-After` |
+| All API requests per address | nginx | 120 a minute (2 a second), bursts of 40 | 429, `Retry-After` |
+
+Login values come from `LOGIN_*` in `.env`; the nginx values are in `nginx.conf.template`.
+
+To check the limits without blocking your own browser: `./scripts/check-rate-limits.sh`.
+It sends its requests from inside the backend container, which is counted as a different address.
+To clear all counts: `docker compose restart backend frontend`.
+
 ## Differences from the API contract
 - Events include `userId`.
 - Added `GET /api/health`.
 
 ## Known gaps
-- No login rate limit yet.
+- The login limits are held in memory (one API process), and a restart clears them.
+- With Docker Desktop, every browser on this machine appears as one address, so they share the limits.
 - The token is readable by scripts (`localStorage`); session cookies are the next step.
-- No TLS, security headers or Content-Security-Policy.
+- No TLS, so no HSTS.
 - IP addresses are shown as stored. Replacing them with server names (see THREATS.md) is a planned improvement.
 - `data/mock_events.json` contains the real IPs, so keep the repository private.
 ## Production deployment (not performed)

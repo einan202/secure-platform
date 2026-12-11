@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from .config import get_settings
 from .db import get_db
 from .models import User
 from .passwords import hash_password, needs_rehash, verify_password
+from .rate_limit import login_limiter
 from .schemas import LoginRequest, LoginResponse, UserOut
 
 ALGORITHM = "HS256"
@@ -64,13 +65,28 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    settings = get_settings()
+    # Counted before the password is checked, and for unknown emails too.
+    address = request.client.host if request.client else ""
+    address_key, key = (address,), (address, body.email.lower())
+    # Per address stops one client trying many emails; per address and email stops guessing one account.
+    wait = login_limiter.acquire(address_key, settings.login_ip_max_attempts, settings.login_window_seconds)
+    if not wait:
+        wait = login_limiter.acquire(key, settings.login_max_attempts, settings.login_window_seconds)
+        if wait:
+            login_limiter.release(address_key)  # no password was checked
+    if wait:
+        log.warning("login rate limited: email=%r", body.email)
+        raise HTTPException(429, "Too many login attempts. Try again later.", {"Retry-After": str(wait)})
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     password_ok = verify_password(body.password, user.password_hash if user else None)
     if not (user and password_ok and user.status == "active"):
         # %r keeps a crafted email from forging extra log lines. The password is never logged.
         log.warning("failed login: email=%r", body.email)
         raise HTTPException(401, "Invalid email or password")
+    login_limiter.reset(key)
+    login_limiter.release(address_key)  # a success does not count against the address
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
         db.commit()

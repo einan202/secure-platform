@@ -10,6 +10,7 @@ from app.db import get_db
 from app.main import app
 from app.models import Event, User
 from app.passwords import hash_password
+from app.rate_limit import login_limiter
 
 
 class Rows(list):
@@ -78,3 +79,8 @@ def signed_in(db, make_user):
         app.dependency_overrides[get_current_user] = lambda: user
         return user
     return _signed_in
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limit():
+    login_limiter.clear()

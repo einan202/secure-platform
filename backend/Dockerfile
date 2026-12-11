@@ -18,4 +18,4 @@ FROM base AS runtime
 COPY data /data
 USER app
 EXPOSE 3001
-CMD ["sh", "-c", "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 3001 --no-server-header"]
+CMD ["sh", "-c", "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 3001 --no-server-header --forwarded-allow-ips='*'"]

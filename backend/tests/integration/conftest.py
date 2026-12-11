@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.db import get_engine
 from app.main import app
 from app.models import Base
+from app.rate_limit import login_limiter
 from app.seed import seed
 from tests.conftest import ADMIN_DATABASE_URL, TEST_DATABASE
 
@@ -27,6 +28,7 @@ def test_database():
 @pytest.fixture(autouse=True)
 def fresh_data(test_database):
     assert get_engine().url.database == TEST_DATABASE  # guard before dropping anything
+    login_limiter.clear()
     Base.metadata.drop_all(get_engine())
     Base.metadata.create_all(get_engine())
     with Session(get_engine()) as session:

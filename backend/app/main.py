@@ -33,6 +33,17 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
 
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"  # responses hold tokens and security data
+        if not docs:  # the interactive docs need scripts from a CDN
+            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        return response
+
     @app.exception_handler(HTTPException)
     def http_error(_: Request, exc: HTTPException):
         return error(exc.status_code, exc.detail, exc.headers)

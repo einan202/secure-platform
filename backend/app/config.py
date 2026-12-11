@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     seed_viewer_password: SecretStr
     events_file: str = "/data/mock_events.json"
     token_minutes: int = 30
+    login_max_attempts: int = 5
+    login_window_seconds: int = 300
+    login_ip_max_attempts: int = 30
     enable_docs: bool = False
 
 

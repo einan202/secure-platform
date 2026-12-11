@@ -18,4 +18,8 @@ os.environ.update(
     SEED_ANALYST_PASSWORD="Analyst#Test1",
     SEED_VIEWER_PASSWORD="Viewer#Test1",
     ENABLE_DOCS="false",
+    # Fixed here, so local overrides in .env cannot change what the tests expect.
+    LOGIN_MAX_ATTEMPTS="5",
+    LOGIN_IP_MAX_ATTEMPTS="30",
+    LOGIN_WINDOW_SECONDS="300",
 )

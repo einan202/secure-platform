@@ -17,3 +17,7 @@
 | `npm audit fix` without `--force` | 0 findings in shipped packages; 7 moderate remain in development tools |
 | Database and backend health checks every 10 seconds; the backend check only tests that the port is open | Matches the reference project and keeps the logs quiet |
 | Events include `userId`, although the API contract does not list it | Confirmed against `data/mock_events.json`, where every event has a `userId`; matches the starter code's `SecurityEvent`. We want to change this later |
+| Login limit of 5 attempts per address and email in 5 minutes, kept in memory | Slows password guessing without extra services |
+| At most 30 failed logins per address in 5 minutes | Stops one client trying many emails; high enough not to block normal use |
+| nginx proxies the API and limits it to 120 requests a minute per address | Rejects floods before they reach the application; same API address as before |
+| nginx replaces `X-Forwarded-For`, and the API port is not published | The login limits see the real client address, which cannot be forged |

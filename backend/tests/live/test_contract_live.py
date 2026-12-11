@@ -1,10 +1,11 @@
-"""Real HTTP calls to the running backend container, one per endpoint in docs/api_contract.md.
+"""Real HTTP calls to the running API through nginx, one per endpoint in docs/api_contract.md.
 
 Run: docker compose run --rm --build live-tests
 Uses the real database. Everything it writes belongs to a temporary user that it deletes.
 """
 
 import os
+import time
 import uuid
 
 import httpx
@@ -16,9 +17,22 @@ EVENT_FIELDS = {"id", "timestamp", "severity", "title", "description",
 PASSWORD = "Live#Test123"
 
 
+class PatientClient(httpx.Client):
+    """Waits out the nginx request limit, which the suite is fast enough to reach.
+    The login limit has a different message and is not retried."""
+
+    def send(self, request, **kwargs):
+        for _ in range(20):
+            response = super().send(request, **kwargs)
+            if response.status_code != 429 or response.json()["error"] != "Too many requests. Try again later.":
+                return response
+            time.sleep(0.5)
+        return response
+
+
 @pytest.fixture(scope="module")
 def api():
-    with httpx.Client(base_url=os.environ["API_URL"], timeout=10) as client:
+    with PatientClient(base_url=os.environ["API_URL"], timeout=10) as client:
         yield client
 
 
@@ -99,3 +113,10 @@ def test_delete_user(api, admin, temp_user):
     assert api.delete(url, headers=admin).json() == {"message": "User deleted"}
     again = api.delete(url, headers=admin)
     assert (again.status_code, again.json()) == (404, {"error": "User not found"})
+
+
+def test_login_is_rate_limited(api, temp_user):
+    wrong = {"email": temp_user["email"], "password": "wrong"}
+    # A different forged X-Forwarded-For each time must not avoid the limit.
+    codes = [api.post("/api/auth/login", json=wrong, headers={"X-Forwarded-For": f"9.9.9.{n}"}).status_code for n in range(6)]
+    assert codes == [401] * 5 + [429]

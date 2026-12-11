@@ -27,8 +27,9 @@ services:
       SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?run ./scripts/setup-env.sh}
       SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?run ./scripts/setup-env.sh}
       ENABLE_DOCS: ${ENABLE_DOCS:-false}
-    ports:
-      - "127.0.0.1:${BACKEND_PORT:-3001}:3001"
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_IP_MAX_ATTEMPTS: ${LOGIN_IP_MAX_ATTEMPTS:-30}
+      LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-300}
     depends_on:
       db:
         condition: service_healthy
@@ -45,8 +46,12 @@ services:
       dockerfile: Dockerfile.frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+    environment:
+      API_URL: ${VITE_API_URL:-http://localhost:3001} # allowed by the Content-Security-Policy
+      FRONTEND_PORT: ${FRONTEND_PORT:-8088}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8088}:80"
+      - "127.0.0.1:${BACKEND_PORT:-3001}:3001" # the API, through nginx
     depends_on:
       backend:
         condition: service_healthy
@@ -73,11 +78,11 @@ services:
     command: ["pytest", "tests/live", "-v", "-p", "no:cacheprovider"]
     environment:
       <<: *backend-env
-      API_URL: http://backend:3001
+      API_URL: http://frontend:3001 # through nginx, like the browser
       LIVE_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
     depends_on:
-      backend:
-        condition: service_healthy
+      frontend:
+        condition: service_started
 
 volumes:
   db-data:
