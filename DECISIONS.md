@@ -15,3 +15,5 @@
 | Docker frontend on port 8088 | 8080 is often taken by other local services |
 | Unit, integration and npm tests; no browser end-to-end tests yet | Kept the proof of concept small |
 | `npm audit fix` without `--force` | 0 findings in shipped packages; 7 moderate remain in development tools |
+| Database and backend health checks every 10 seconds; the backend check only tests that the port is open | Matches the reference project and keeps the logs quiet |
+| Events include `userId`, although the API contract does not list it | Confirmed against `data/mock_events.json`, where every event has a `userId`; matches the starter code's `SecurityEvent`. We want to change this later |
