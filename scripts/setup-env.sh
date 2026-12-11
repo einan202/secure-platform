@@ -4,6 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -e .env ] && { echo ".env already exists, leaving it unchanged."; exit 0; }
 
+# A database keeps the user, name and password it was created with, so new random ones would not open it.
+project="${COMPOSE_PROJECT_NAME:-$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')}"
+docker info >/dev/null 2>&1 || { echo "Start Docker first: it is needed to check for an existing database." >&2; exit 1; }
+if [ -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.volume=db-data")" ]; then
+  cat >&2 <<MESSAGE
+A database for project "$project" already exists, so .env was not created.
+ - To keep its data, restore the .env it was created with.
+ - To delete it and start over:  (cd / && docker compose -p $project down -v)
+MESSAGE
+  exit 1
+fi
+
 random() { openssl rand -hex "$1"; }
 # The prefix guarantees the lower, upper, number and special character rule.
 password() { echo "Pw1!$(random 8)"; }

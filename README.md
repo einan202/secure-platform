@@ -22,7 +22,13 @@ Open http://localhost:8088. The API is at http://localhost:3001.
 | analyst@penguwave.io | `SEED_ANALYST_PASSWORD` | own events |
 | viewer@penguwave.io | `SEED_VIEWER_PASSWORD` | own events |
 
-Stop with `docker compose down`. Add `-v` to also delete the database; seed passwords and `POSTGRES_PASSWORD` only take effect on an empty database.
+Stop with `docker compose down`. Add `-v` to also delete the database.
+
+Keep your `.env` while you keep the database:
+- A changed `POSTGRES_PASSWORD` is applied at the next start.
+- `POSTGRES_USER` and `POSTGRES_DB` cannot change on an existing database; startup stops with a message.
+- If `.env` is lost, the setup script refuses to create new values over an existing database.
+- Seed passwords only apply to an empty database.
 
 For frontend development with reload: `npm install && npm run dev` (http://localhost:5173), with the containers running.
 

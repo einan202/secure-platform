@@ -7,12 +7,36 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/setup-env.sh}
     volumes:
       - db-data:/var/lib/postgresql/data
+      - db-socket:/var/run/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 10s
       retries: 12
       start_period: 20s
+
+  # Applies POSTGRES_PASSWORD from .env to an existing database, so changing it does not lock the API out.
+  db-sync:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: /var/run/postgresql # local connection inside Docker, no password needed
+      PGUSER: ${POSTGRES_USER}
+      PGDATABASE: ${POSTGRES_DB}
+      NEW_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-socket:/var/run/postgresql
+    command:
+      - sh
+      - -c
+      - |
+        psql -q -v ON_ERROR_STOP=1 -v u="$$PGUSER" -v p="$$NEW_PASSWORD" <<'SQL' && exit 0
+        ALTER ROLE :"u" PASSWORD :'p';
+        SQL
+        echo "POSTGRES_USER or POSTGRES_DB in .env does not match the existing database. Restore the old values."
+        exit 1
+    depends_on:
+      db:
+        condition: service_healthy
 
   backend:
     build:
@@ -31,8 +55,8 @@ services:
       LOGIN_IP_MAX_ATTEMPTS: ${LOGIN_IP_MAX_ATTEMPTS:-30}
       LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-300}
     depends_on:
-      db:
-        condition: service_healthy
+      db-sync:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/3001"] # is the API port open
       interval: 10s
@@ -86,3 +110,4 @@ services:
 
 volumes:
   db-data:
+  db-socket:
