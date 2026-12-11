@@ -22,6 +22,7 @@ There are no browser end-to-end tests yet.
 | Tokens | Missing, garbage, expired, forged and unsigned tokens; logout ends all of that user's tokens and nobody else's |
 | Rate limit | Limit and window boundaries; unknown email and other letter case; right password while blocked; other accounts unaffected; success resets; 30 failures across many emails; successes and already blocked attempts do not count; spoofed `X-Forwarded-For` |
 | Security headers | Present on success, 401 and 404 responses |
+| Viewer restrictions | No IP in any viewer response, including inside text, ports and ranges; version numbers kept; promotion applies at once; no IPs, raw data or export on screen |
 | First login | Every other route refused, also for a new admin; weak or unchanged password; wrong current password limited; old token and temporary password stop working; seeded users not forced |
 | Admin only | Every user route without a token (401) and as analyst or viewer (403); self-promotion |
 | Users | Duplicate email in another case; weak password; client-chosen id; empty update; unknown id; admin locking themselves out |

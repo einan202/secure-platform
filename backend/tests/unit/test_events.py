@@ -38,3 +38,15 @@ def test_get_missing_event_is_not_found(client, signed_in, db):
 def test_event_query_filters_by_owner(make_user, role, filtered):
     # Inspects the SQL because the fake database cannot filter. Real filtering is an integration test.
     assert ("events.user_id =" in str(visible_to(make_user(role=role)))) is filtered
+
+
+@pytest.mark.parametrize("role, sees_ips", [("admin", True), ("analyst", True), ("viewer", False)])
+def test_only_admin_and_analyst_get_ip_addresses(client, signed_in, event, role, sees_ips):
+    event.description = "From 198.51.100.7:22 to 10.0.0.0/24, version 1.2.3."
+    signed_in(role)
+
+    body = client.get("/api/events/evt-1").json()
+
+    assert ("assetIp" in body, "sourceIp" in body) == (sees_ips, sees_ips)
+    assert ("198.51.100.7" in body["description"]) is sees_ips
+    assert "version 1.2.3." in body["description"]

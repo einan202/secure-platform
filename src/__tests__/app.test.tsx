@@ -187,6 +187,33 @@ describe("rate limit and server errors", () => {
   });
 });
 
+describe("what each role sees of an event", () => {
+  async function openEvent(role: string) {
+    signedInAs(role);
+    open("/events");
+    fireEvent.click(await screen.findByRole("cell", { name: "Alert" }));
+    await screen.findByRole("button", { name: "Close" });
+  }
+
+  it.each(["admin", "analyst"])("gives a %s IPs, raw data and export", async (role) => {
+    await openEvent(role);
+    expect(screen.getByRole("columnheader", { name: "Source IP" })).toBeTruthy();
+    expect(screen.getByText("Raw Event Data")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Export Events/ })).toBeTruthy();
+    expect(document.body.textContent).toContain("203.0.113.9");
+  });
+
+  it("gives a viewer none of them", async () => {
+    // Even if a response carried IPs, the screen must not show them.
+    await openEvent("viewer");
+    expect(screen.queryByRole("columnheader", { name: "Source IP" })).toBeNull();
+    expect(screen.queryByText("Raw Event Data")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Export Events/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("203.0.113.9");
+    expect(document.body.textContent).not.toContain("10.0.0.1");
+  });
+});
+
 describe("markup in data is shown as text", () => {
   it("in an event description", async () => {
     signedInAs("analyst");

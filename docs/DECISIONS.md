@@ -6,7 +6,8 @@
 | Proof of concept follows `docs/api_contract.md` first | Working app early, hardening after |
 | Bearer JWT for the proof of concept, session cookies later | Quick start; cookies allow revocation and hide the token from scripts |
 | Users see their own events, admins see all | Assignment: no access to other users' data |
-| Analyst and viewer have the same permissions | No difference required |
+| Viewers get no IP addresses, raw event data or download; admins and analysts do | Viewers need the picture, not the network details |
+| IPs are removed by the API; hiding raw data and download is done in the frontend | A viewer must not obtain IPs by calling the API; the other two only change how permitted data is presented |
 | Email is the login name | Matches the existing form and contract |
 | Argon2id password hashes; 8+ characters with lower, upper, number, special | Resists guessing and database theft |
 | Proof of concept returns IP addresses as in the contract; server name mapping comes after | Contract first; the mapping in THREATS.md is an improvement |
@@ -23,3 +24,24 @@
 | nginx replaces `X-Forwarded-For`, and the API port is not published | The login limits see the real client address, which cannot be forged |
 | Admin-created users must change their password at first login; seeded users do not | The admin knows the temporary password; seeded passwords are random |
 | The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |
+
+## Roles and permissions
+
+Decided: viewers get a reduced view of events; only admins manage users.
+
+| Capability | Admin | Analyst | Viewer |
+|---|---|---|---|
+| View events | All | Own only | Own only |
+| Open details, search, filter | Yes | Yes | Yes |
+| See IP addresses | Yes | Yes | **No** |
+| See raw event data | Yes | Yes | **No** |
+| Download events (JSON) | Yes | Yes | **No** |
+| Manage users (list, add, role, enable/disable, delete) | Yes | **No** | **No** |
+| Log in, log out, change own password | Yes | Yes | Yes |
+
+How each restriction is enforced:
+
+- **Own events only** and **user management:** by the API (404 for another user's event, 403 for user routes).
+- **IP addresses:** by the API. A viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
+- **Raw event data and download:** by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
+- Admins cannot delete, disable or change the role of their own account.

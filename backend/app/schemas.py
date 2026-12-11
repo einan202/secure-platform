@@ -75,7 +75,7 @@ class LoginResponse(BaseModel):
 
 
 class EventOut(BaseModel):
-    """An event as docs/api_contract.md shows it, plus userId."""
+    """An event as docs/api_contract.md shows it, plus userId. Viewers get no IP addresses."""
 
     id: str
     timestamp: datetime
@@ -83,7 +83,7 @@ class EventOut(BaseModel):
     title: str
     description: str
     assetHostname: str
-    assetIp: str
-    sourceIp: str
+    assetIp: str | None = None
+    sourceIp: str | None = None
     tags: list[str]
     userId: str | None  # None once the owner is deleted

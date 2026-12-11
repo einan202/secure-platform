@@ -41,6 +41,25 @@ Enforced by the API. Hidden links and guarded routes in the frontend are only fo
 - Event queries filter by owner in the database. Another user's event returns 404.
 - Admins cannot delete, disable or demote themselves.
 
+## Roles and permissions
+
+| Capability | Admin | Analyst | Viewer |
+|---|---|---|---|
+| View events | All | Own only | Own only |
+| Open details, search, filter | Yes | Yes | Yes |
+| See IP addresses | Yes | Yes | **No** |
+| See raw event data | Yes | Yes | **No** |
+| Download events (JSON) | Yes | Yes | **No** |
+| Manage users (list, add, role, enable/disable, delete) | Yes | **No** | **No** |
+| Log in, log out, change own password | Yes | Yes | Yes |
+
+How each restriction is enforced:
+
+- **Own events only** and **user management:** by the API (404 for another user's event, 403 for user routes).
+- **IP addresses:** by the API. A viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`.
+- **Raw event data and download:** by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
+- Admins cannot delete, disable or change the role of their own account.
+
 ## Rate limits
 
 | Limit | Where | Value | Answer |
@@ -57,6 +76,7 @@ To clear all counts: `docker compose restart backend frontend`.
 
 ## Differences from the API contract
 - Events include `userId`.
+- A viewer's events have no `assetIp` or `sourceIp`, and IPs inside text read `[IP hidden]`.
 - Added `GET /api/health`.
 - Added `POST /api/auth/change-password`; login and me include `mustChangePassword` only while it is true.
 
@@ -65,7 +85,7 @@ To clear all counts: `docker compose restart backend frontend`.
 - With Docker Desktop, every browser on this machine appears as one address, so they share the limits.
 - The token is readable by scripts (`localStorage`); session cookies are the next step.
 - No TLS, so no HSTS.
-- IP addresses are shown as stored. Replacing them with server names (see THREATS.md) is a planned improvement.
+- Admins and analysts see IP addresses as stored. Replacing them with server names (see THREATS.md) is a planned improvement.
 - `data/mock_events.json` contains the real IPs, so keep the repository private.
 ## Production deployment (not performed)
 Serve frontend and API from one origin behind TLS with HSTS and security headers, do not publish the API port, keep secrets in a secret manager or Docker secrets, give the API a database account with only the rights it needs, back up the database, share the rate limit between instances, and send security logs somewhere that can alert.

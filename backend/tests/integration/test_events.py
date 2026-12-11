@@ -1,6 +1,7 @@
 """Events: contract shape and ownership."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -57,3 +58,26 @@ def test_seeding_twice_does_not_duplicate(client, login):
     with Session(get_engine()) as db:
         seed(db, get_settings())
     assert len(client.get("/api/events", headers=login("admin")).json()) == len(RAW)
+
+
+ANY_IP = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d]|\.\d)")
+
+
+def test_viewer_gets_no_ip_address_anywhere(client, login):
+    viewer = login("viewer")
+    listing = client.get("/api/events", headers=viewer)
+    assert listing.json() and not ANY_IP.findall(listing.text)
+    for event in listing.json():
+        assert "assetIp" not in event and "sourceIp" not in event
+        assert not ANY_IP.findall(client.get(f"/api/events/{event['id']}", headers=viewer).text)
+
+
+def test_analyst_gets_ip_addresses(client, login):
+    events = client.get("/api/events", headers=login("analyst")).json()
+    assert events and all(event["assetIp"] and event["sourceIp"] for event in events)
+
+
+def test_promoting_a_viewer_reveals_ips_at_once(client, login):
+    viewer = login("viewer")
+    client.patch("/api/users/usr-003", json={"role": "analyst"}, headers=login("admin"))
+    assert all("sourceIp" in event for event in client.get("/api/events", headers=viewer).json())
