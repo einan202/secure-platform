@@ -20,7 +20,7 @@ services:
     environment: &backend-env
       DATABASE_URL: postgresql+psycopg://penguwave:${POSTGRES_PASSWORD}@db:5432/penguwave
       JWT_SECRET: ${JWT_SECRET:?run ./scripts/setup-env.sh}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8088,http://localhost:5173}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?run ./scripts/setup-env.sh}
       SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?run ./scripts/setup-env.sh}
       SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?run ./scripts/setup-env.sh}
@@ -34,6 +34,18 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/api/health')"]
       interval: 3s
       retries: 20
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
   # Run with: docker compose run --rm --build backend-tests
   backend-tests:
