@@ -5,6 +5,8 @@ import { User } from "../types";
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
+  // The user whose deletion is waiting for a second click. Only one at a time.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const reload = () => getUsers().then(setUsers).catch((err: Error) => setError(err.message));
 
@@ -44,6 +46,7 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (id: string) => {
+    setConfirmingId(null);
     setError("");
     try {
       await deleteUser(id);
@@ -142,16 +145,25 @@ export default function UsersPage() {
                 </button>
               </td>
               <td>
-                <a
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleDelete(user.id);
-                  }}
-                  style={{ color: "red" }}
-                >
-                  Delete
-                </a>
+                {confirmingId === user.id ? (
+                  <span role="group" aria-label={`Confirm deleting ${user.email}`}>
+                    <span style={{ marginRight: 8 }}>Delete this user?</span>
+                    <button onClick={() => handleDelete(user.id)} style={{ color: "red", marginRight: 6 }}>
+                      Yes, delete
+                    </button>
+                    <button onClick={() => setConfirmingId(null)} autoFocus>
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    aria-label={`Delete ${user.email}`}
+                    onClick={() => setConfirmingId(user.id)}
+                    style={{ color: "red" }}
+                  >
+                    Delete
+                  </button>
+                )}
               </td>
             </tr>
           ))}

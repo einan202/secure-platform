@@ -161,7 +161,6 @@ To clear all counts: `docker compose restart backend frontend`.
 - `data/mock_events.json` contains IP addresses, so keep the repository private.
 
 **Application and testing**
-- Deleting a user has no confirmation step.
 - No browser end-to-end tests or automated CI checks.
 
 ## Production deployment (not performed)

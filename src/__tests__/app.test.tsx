@@ -154,6 +154,57 @@ describe("temporary password", () => {
   });
 });
 
+describe("deleting a user needs a confirmation", () => {
+  const second = { id: "usr-9", email: "second@penguwave.io", role: "viewer", status: "active" };
+
+  function openUsers() {
+    localStorage.setItem("token", "t");
+    const fetchMock = fakeApi({
+      "GET /api/auth/me": [200, user("admin")],
+      "GET /api/users": [200, [user("admin"), second]],
+      "DELETE /api/users/usr-9": [200, { message: "User deleted" }],
+    });
+    open("/users");
+    return fetchMock;
+  }
+  const deletes = (fetchMock: ReturnType<typeof openUsers>) =>
+    fetchMock.mock.calls.filter(([, init]) => init.method === "DELETE");
+
+  it("sends nothing on the first click, only asks", async () => {
+    const fetchMock = openUsers();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete second@penguwave.io" }));
+    expect(screen.getByText("Delete this user?")).toBeTruthy();
+    expect(deletes(fetchMock)).toHaveLength(0);
+  });
+
+  it("deletes only after Yes, delete, and reloads the list", async () => {
+    const fetchMock = openUsers();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete second@penguwave.io" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(deletes(fetchMock)).toHaveLength(1));
+    expect(deletes(fetchMock)[0][0]).toBe("http://api.test/api/users/usr-9");
+    await waitFor(() => expect(screen.queryByText("Delete this user?")).toBeNull());
+  });
+
+  it("deletes nothing when cancelled, and can be asked again", async () => {
+    const fetchMock = openUsers();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete second@penguwave.io" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Delete this user?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Delete second@penguwave.io" }));
+    expect(screen.getByText("Delete this user?")).toBeTruthy();
+    expect(deletes(fetchMock)).toHaveLength(0);
+  });
+
+  it("asks about one user at a time", async () => {
+    openUsers();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete second@penguwave.io" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete admin@penguwave.io" }));
+    expect(screen.getAllByText("Delete this user?")).toHaveLength(1);
+    expect(screen.getByRole("group", { name: "Confirm deleting admin@penguwave.io" })).toBeTruthy();
+  });
+});
+
 describe("rate limit and server errors", () => {
   const blocked = "Too many login attempts. Try again later.";
 
