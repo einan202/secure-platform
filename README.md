@@ -16,6 +16,8 @@ docker compose up -d --build --wait
 
 Open http://localhost:8088. The API is at http://localhost:3001.
 
+The events in `data/mock_events.json` are loaded into the database at first start. Serving them from the database, as a real system would, lets queries filter by owner and keeps events linked to user accounts. As a result, later edits to the file have no effect until the database is deleted (`docker compose down -v`).
+
 | User | Password in `.env` | Sees |
 |---|---|---|
 | admin@penguwave.io | `SEED_ADMIN_PASSWORD` | all events, user management |
