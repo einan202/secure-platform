@@ -2,16 +2,22 @@
 
 import os
 
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL
 
 TEST_DATABASE = "penguwave_test"
-# This module can be imported twice, so remember the original URL before replacing it.
-_base = os.environ.setdefault("ADMIN_DATABASE_URL", os.environ["DATABASE_URL"])
-ADMIN_DATABASE_URL = _base
+# This module can be imported twice, so remember the real database name before replacing it.
+_real_db = os.environ.setdefault("ADMIN_POSTGRES_DB", os.environ["POSTGRES_DB"])
+ADMIN_DATABASE_URL = URL.create(
+    "postgresql+psycopg",
+    username=os.environ["POSTGRES_USER"],
+    password=os.environ["POSTGRES_PASSWORD"],
+    host=os.environ.get("POSTGRES_HOST", "db"),
+    database=_real_db,
+)
 
 # Set before the app is imported. Tests never touch the real database.
 os.environ.update(
-    DATABASE_URL=make_url(_base).set(database=TEST_DATABASE).render_as_string(hide_password=False),
+    POSTGRES_DB=TEST_DATABASE,
     JWT_SECRET="test-secret-test-secret-test-secret-123",
     CORS_ORIGINS="http://localhost:8080",
     SEED_ADMIN_PASSWORD="Admin#Test1",

@@ -26,6 +26,7 @@
 | The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |
 | CORS preflights have their own nginx limit (60 a minute) instead of none | Exempting them let anyone bypass the request limit |
 | Viewer IP masking covers IPv4 (also defanged), IPv6 and `0x` hex, not bare decimal numbers | Decimal numbers cannot be told from other numbers; listed as a limit |
+| The database address is built from separate settings in the backend, not a URL in Compose | A password containing `@`, `/` or `#` no longer breaks the connection |
 
 ## Roles and permissions
 
