@@ -1,0 +1,234 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import App from "../App";
+import { AuthProvider } from "../auth";
+import { fakeApi } from "./fakeApi";
+
+const user = (role: string) => ({ id: "usr-1", email: `${role}@penguwave.io`, role, status: "active" });
+const hostile = '<img src="x" onerror="window.hacked=1">';
+const event = {
+  id: "evt-1", timestamp: "2025-02-18T14:32:01Z", severity: "HIGH", title: "Alert", description: hostile,
+  assetHostname: "web-01", assetIp: "10.0.0.1", sourceIp: "203.0.113.9", tags: [],
+};
+
+function open(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+}
+
+function signedInAs(role: string) {
+  localStorage.setItem("token", "t");
+  return fakeApi({
+    "GET /api/auth/me": [200, user(role)],
+    "GET /api/events": [200, [event]],
+    "GET /api/events/evt-1": [200, event],
+    "PATCH /api/users/usr-1": [200, user("admin")],
+    "GET /api/users": [200, [user("admin")]],
+  });
+}
+
+describe("access", () => {
+  it.each(["/", "/events", "/users", "/nope"])("shows only the login form at %s when signed out", (path) => {
+    const fetchMock = fakeApi({});
+    open(path);
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("treats a rejected stored token as signed out", async () => {
+    localStorage.setItem("token", "stale");
+    fakeApi({ "GET /api/auth/me": [401, { error: "Authentication required" }] });
+    open("/events");
+    expect(await screen.findByRole("button", { name: "Sign In" })).toBeTruthy();
+  });
+
+  it.each(["analyst", "viewer"])("redirects a %s away from /users", async (role) => {
+    const fetchMock = signedInAs(role);
+    open("/users");
+    expect(await screen.findByText("Security Events")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/api/users"))).toBe(false);
+  });
+
+  it("gives an admin the users page, with no password column", async () => {
+    signedInAs("admin");
+    open("/users");
+    expect(await screen.findByRole("cell", { name: "admin@penguwave.io" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Password" })).toBeNull();
+  });
+
+  it.each([
+    ["role", () => fireEvent.change(screen.getByRole("combobox", { name: /Role of/ }), { target: { value: "viewer" } }), { role: "viewer" }],
+    ["status", () => fireEvent.click(screen.getByRole("button", { name: "Disable" })), { status: "disabled" }],
+  ])("changes a user's %s with PATCH", async (_, act, body) => {
+    const fetchMock = signedInAs("admin");
+    open("/users");
+    await screen.findByRole("cell", { name: "admin@penguwave.io" });
+    act();
+    await waitFor(() => {
+      const patch = fetchMock.mock.calls.find(([, init]) => init.method === "PATCH");
+      expect(patch?.[0]).toBe("http://api.test/api/users/usr-1");
+      expect(JSON.parse(patch?.[1].body as string)).toEqual(body);
+    });
+  });
+
+  it("shows the server's message when login fails", async () => {
+    fakeApi({ "POST /api/auth/login": [401, { error: "Invalid email or password" }] });
+    open("/events");
+    fireEvent.change(screen.getByPlaceholderText("you@company.com"), { target: { value: "a@b.io" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Invalid email or password");
+  });
+});
+
+describe("temporary password", () => {
+  const temporary = { ...user("viewer"), mustChangePassword: true };
+  const fill = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("shows only the new password form, then the app after the change", async () => {
+    localStorage.setItem("token", "t");
+    fakeApi({
+      "GET /api/auth/me": [200, temporary],
+      "POST /api/auth/change-password": [200, { token: "t2", user: user("viewer") }],
+      "GET /api/events": [200, [event]],
+    });
+    open("/events");
+    expect(await screen.findByRole("button", { name: "Set password" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    fill("Current password", "Temp#12345");
+    fill("New password", "Chosen#456");
+    fill("Repeat new password", "Chosen#456");
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(await screen.findByText("Security Events")).toBeTruthy();
+    expect(localStorage.getItem("token")).toBe("t2");
+  });
+
+  it.each([
+    ["a weak password", "abc", "Your new password does not meet all the requirements yet."],
+    ["the temporary one again", "Temp#12345", "Choose a password that differs from the temporary one."],
+  ])("explains %s without sending it", async (_, next, message) => {
+    localStorage.setItem("token", "t");
+    const fetchMock = fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    fill("Current password", "Temp#12345");
+    fill("New password", next);
+    fill("Repeat new password", next);
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(screen.getByRole("alert").textContent).toBe(message);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("ticks off each requirement as it is typed", async () => {
+    localStorage.setItem("token", "t");
+    fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    expect(screen.getAllByText("(missing)")).toHaveLength(5);
+    fill("New password", "abc");
+    expect(screen.getAllByText("(missing)")).toHaveLength(4);
+    fill("New password", "Chosen#456");
+    expect(screen.getAllByText("(done)")).toHaveLength(5);
+  });
+
+  it("does not send anything when the two new passwords differ", async () => {
+    localStorage.setItem("token", "t");
+    const fetchMock = fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    fill("Current password", "Temp#12345");
+    fill("New password", "Chosen#456");
+    fill("Repeat new password", "Chosen#457");
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(screen.getByRole("alert").textContent).toBe("The new passwords do not match.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rate limit and server errors", () => {
+  const blocked = "Too many login attempts. Try again later.";
+
+  it("shows the block message on the login form", async () => {
+    fakeApi({ "POST /api/auth/login": [429, { error: blocked }] });
+    open("/events");
+    fireEvent.change(screen.getByPlaceholderText("you@company.com"), { target: { value: "a@b.io" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(blocked);
+    expect(localStorage.getItem("token")).toBeNull();
+  });
+
+  it.each([
+    [400, "Current password is incorrect"],
+    [429, "Too many attempts. Try again later."],
+  ])("stays on the password form after a %s answer", async (status, message) => {
+    localStorage.setItem("token", "t");
+    fakeApi({
+      "GET /api/auth/me": [200, { ...user("viewer"), mustChangePassword: true }],
+      "POST /api/auth/change-password": [status, { error: message }],
+    });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    for (const [label, value] of [["Current password", "Wrong#123"], ["New password", "Chosen#456"], ["Repeat new password", "Chosen#456"]]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(localStorage.getItem("token")).toBe("t");
+  });
+});
+
+describe("what each role sees of an event", () => {
+  async function openEvent(role: string) {
+    signedInAs(role);
+    open("/events");
+    fireEvent.click(await screen.findByRole("cell", { name: "Alert" }));
+    await screen.findByRole("button", { name: "Close" });
+  }
+
+  it.each(["admin", "analyst"])("gives a %s IPs, raw data and export", async (role) => {
+    await openEvent(role);
+    expect(screen.getByRole("columnheader", { name: "Source IP" })).toBeTruthy();
+    expect(screen.getByText("Raw Event Data")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Export Events/ })).toBeTruthy();
+    expect(document.body.textContent).toContain("203.0.113.9");
+  });
+
+  it("gives a viewer none of them", async () => {
+    // Even if a response carried IPs, the screen must not show them.
+    await openEvent("viewer");
+    expect(screen.queryByRole("columnheader", { name: "Source IP" })).toBeNull();
+    expect(screen.queryByText("Raw Event Data")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Export Events/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("203.0.113.9");
+    expect(document.body.textContent).not.toContain("10.0.0.1");
+  });
+});
+
+describe("markup in data is shown as text", () => {
+  it("in an event description", async () => {
+    signedInAs("analyst");
+    open("/events");
+    fireEvent.click(await screen.findByRole("cell", { name: "Alert" }));
+    expect(await screen.findByText(hostile)).toBeTruthy();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("in the search box", async () => {
+    signedInAs("analyst");
+    open("/events");
+    await screen.findByRole("cell", { name: "Alert" });
+    fireEvent.change(screen.getByPlaceholderText("Search events..."), { target: { value: hostile } });
+    expect(screen.getByText(hostile, { selector: "strong" })).toBeTruthy();
+    expect(document.querySelector("img")).toBeNull();
+  });
+});

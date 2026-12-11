@@ -1,13 +1,33 @@
-import { useState } from "react";
-import mockEvents from "../../data/mock_events.json";
+import { useEffect, useState } from "react";
+import { getEvent, getEvents } from "../api";
 import { SecurityEvent } from "../types";
+import { useAuth } from "../useAuth";
 
 export default function EventsPage() {
+  const { user } = useAuth();
+  // Viewers get no IPs, raw data or export. The API withholds the IPs itself.
+  const fullAccess = user?.role === "admin" || user?.role === "analyst";
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
 
-  const events = mockEvents as SecurityEvent[];
+  const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getEvents()
+      .then(setEvents)
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const openEvent = (id: string) => {
+    setError("");
+    getEvent(id)
+      .then(setSelectedEvent)
+      .catch((err: Error) => setError(err.message));
+  };
 
   const filtered = events.filter((e) => {
     const matchesSearch =
@@ -27,6 +47,8 @@ export default function EventsPage() {
   return (
     <div className="page-container">
       <h1>Security Events</h1>
+      {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
+      {loading && <p>Loading...</p>}
 
       <div style={{ marginBottom: 16, display: "flex", gap: 12, alignItems: "center" }}>
         <input
@@ -50,11 +72,7 @@ export default function EventsPage() {
 
       {search && (
         <p>
-          <span
-            dangerouslySetInnerHTML={{
-              __html: "Showing results for: <strong>" + search + "</strong>",
-            }}
-          />
+          Showing results for: <strong>{search}</strong>
           {" "}({filtered.length} events)
         </p>
       )}
@@ -65,7 +83,7 @@ export default function EventsPage() {
             <th>Severity</th>
             <th>Title</th>
             <th>Asset</th>
-            <th>Source IP</th>
+            {fullAccess && <th>Source IP</th>}
             <th>Timestamp</th>
           </tr>
         </thead>
@@ -73,7 +91,7 @@ export default function EventsPage() {
           {filtered.map((event) => (
             <tr
               key={event.id}
-              onClick={() => setSelectedEvent(event)}
+              onClick={() => openEvent(event.id)}
               style={{ cursor: "pointer" }}
             >
               <td style={{ color: severityColor(event.severity), fontWeight: 600 }}>
@@ -83,9 +101,11 @@ export default function EventsPage() {
               <td style={{ fontFamily: "monospace", fontSize: 13 }}>
                 {event.assetHostname}
               </td>
-              <td style={{ fontFamily: "monospace", fontSize: 13 }}>
-                {event.sourceIp}
-              </td>
+              {fullAccess && (
+                <td style={{ fontFamily: "monospace", fontSize: 13 }}>
+                  {event.sourceIp}
+                </td>
+              )}
               <td style={{ fontSize: 13 }}>
                 {new Date(event.timestamp).toLocaleString()}
               </td>
@@ -94,24 +114,26 @@ export default function EventsPage() {
         </tbody>
       </table>
 
-      {filtered.length === 0 && <p style={{ color: "#999" }}>No events found.</p>}
+      {!loading && !error && filtered.length === 0 && <p style={{ color: "#999" }}>No events found.</p>}
 
-      <div style={{ marginTop: 12 }}>
-        <button
-          onClick={() => {
-            const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "penguwave_events_export.json";
-            a.click();
-            URL.revokeObjectURL(url);
-          }}
-          style={{ fontSize: 13 }}
-        >
-          Export Events (JSON)
-        </button>
-      </div>
+      {fullAccess && (
+        <div style={{ marginTop: 12 }}>
+          <button
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "penguwave_events_export.json";
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            style={{ fontSize: 13 }}
+          >
+            Export Events (JSON)
+          </button>
+        </div>
+      )}
 
       {/* Inline event detail */}
       {selectedEvent && (
@@ -131,26 +153,29 @@ export default function EventsPage() {
           <p>
             <strong>Description:</strong>
           </p>
-          {/* render rich text descriptions */}
-          <div
-            ref={(el) => {
-              if (el) el.innerHTML = selectedEvent.description;
-            }}
-          />
+          {/* Rendered as text: event content can be attacker controlled. */}
+          <p style={{ whiteSpace: "pre-wrap" }}>{selectedEvent.description}</p>
           <p>
-            <strong>Asset:</strong> {selectedEvent.assetHostname} ({selectedEvent.assetIp})
+            <strong>Asset:</strong> {selectedEvent.assetHostname}
+            {fullAccess && ` (${selectedEvent.assetIp})`}
           </p>
-          <p>
-            <strong>Source IP:</strong> {selectedEvent.sourceIp}
-          </p>
+          {fullAccess && (
+            <p>
+              <strong>Source IP:</strong> {selectedEvent.sourceIp}
+            </p>
+          )}
           <p>
             <strong>Tags:</strong> {selectedEvent.tags.join(", ")}
           </p>
           <p>
             <strong>Timestamp:</strong> {new Date(selectedEvent.timestamp).toLocaleString()}
           </p>
-          <h3>Raw Event Data</h3>
-          <pre>{JSON.stringify(selectedEvent, null, 2)}</pre>
+          {fullAccess && (
+            <>
+              <h3>Raw Event Data</h3>
+              <pre>{JSON.stringify(selectedEvent, null, 2)}</pre>
+            </>
+          )}
         </div>
       )}
     </div>
