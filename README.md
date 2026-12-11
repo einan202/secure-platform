@@ -140,7 +140,7 @@ To clear all counts: `docker compose restart backend frontend`.
 ## Known gaps
 
 **Sign-in and sessions**
-- The token is in `localStorage`, so a script running on the page could read it. Session cookies are the next step (options and effort in `docs/DECISIONS.md`).
+- The token is in `localStorage`, so a script running on the page could read it. An `HttpOnly` cookie is the better implementation, because scripts could then no longer read the token. It was not done yet because it adds protection against cross-site requests and touches every test; the trade-offs, options and effort are in `docs/DECISIONS.md`.
 - No multi-factor authentication or account lockout, only the rate limits.
 - A page that is already loaded stays visible after the session expires, until the next request to the API.
 - The password rule checks length and character types, so common passwords such as `Password1!` pass.

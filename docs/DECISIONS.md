@@ -79,6 +79,25 @@ With any cookie, injected script can no longer copy the token but can still send
 
 Plus about 15 to 20 minutes of review and browser checks. Existing sessions end at the upgrade; users and events are unaffected.
 
+A **JWT in an `HttpOnly` cookie** needs no new table, because we already reload the user and check the token version on every request. That makes it about **30 minutes** instead of 35, plus the same review. The difference is that only a server session can end a single device; the JWT cookie, like today's token, signs you out everywhere. With either option the browser can no longer read the token's expiry, so the expiry time would have to come from `GET /api/auth/me`.
+
+## Decision: keep the stored token for now
+
+An `HttpOnly` cookie is the **better implementation**: a script running on the page, for example through a future cross-site scripting hole, could no longer copy the token. We have not made the change yet, and the trade-offs are:
+
+| | Stored token (today) | `HttpOnly` cookie |
+|---|---|---|
+| Token readable by scripts | Yes | No |
+| Cross-site request forgery | Not possible, since the browser never sends the token by itself | Possible, so it needs `SameSite=Strict` and an `Origin` check |
+| API address | Works from a different port, as it does now | Best served from the same address as the web page (nginx change) |
+| Tests | Work as they are | Most send a token header and must be rewritten |
+| Effort | None | About 30 to 35 minutes, plus review |
+| Required by the assignment | Yes, met | No |
+
+What already limits the risk of a stolen token: both cross-site scripting holes in the starter are fixed, a Content-Security-Policy is set, sessions last 15 minutes, and logout or disabling an account revokes the token at once.
+
+The cookie change is listed in the README under Known gaps and Production deployment as the next step.
+
 ## Differences from the API contract
 
 The contract calls its response shapes and status codes suggestions. Base URL is unchanged: `http://localhost:3001`.
