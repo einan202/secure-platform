@@ -1,0 +1,53 @@
+"""Creates the tables and loads initial data. Safe to run on every start."""
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .config import Settings, get_settings
+from .db import get_engine
+from .models import Base, Event, User
+from .passwords import check_strength, hash_password
+
+
+def seed(session: Session, settings: Settings) -> None:
+    # Only into an empty table, so a deleted user stays deleted after a restart.
+    if session.scalar(select(User.id).limit(1)) is None:
+        for user_id, role, password in (
+            ("usr-001", "admin", settings.seed_admin_password),
+            ("usr-002", "analyst", settings.seed_analyst_password),
+            ("usr-003", "viewer", settings.seed_viewer_password),
+        ):
+            session.add(User(
+                id=user_id,
+                email=f"{role}@penguwave.io",
+                role=role,
+                password_hash=hash_password(check_strength(password.get_secret_value())),
+            ))
+        session.flush()
+
+    if session.scalar(select(Event.id).limit(1)) is None:
+        user_ids = set(session.scalars(select(User.id)))
+        for item in json.loads(Path(settings.events_file).read_text()):
+            session.add(Event(
+                id=item["id"],
+                timestamp=datetime.fromisoformat(item["timestamp"]),
+                severity=item["severity"],
+                title=item["title"],
+                description=item["description"],
+                asset_hostname=item["assetHostname"],
+                asset_ip=item["assetIp"],
+                source_ip=item["sourceIp"],
+                tags=item["tags"],
+                user_id=item["userId"] if item["userId"] in user_ids else None,
+            ))
+    session.commit()
+
+
+if __name__ == "__main__":
+    Base.metadata.create_all(get_engine())
+    with Session(get_engine()) as db_session:
+        seed(db_session, get_settings())
