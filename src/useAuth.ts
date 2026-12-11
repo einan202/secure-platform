@@ -2,13 +2,14 @@ import { createContext, useContext } from "react";
 import { User } from "./types";
 
 // What login returns; /api/auth/me adds status.
-export type SessionUser = Pick<User, "id" | "email" | "role">;
+export type SessionUser = Pick<User, "id" | "email" | "role"> & { mustChangePassword?: boolean };
 
 export interface Auth {
   user: SessionUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<void>;
 }
 
 export const AuthContext = createContext<Auth | null>(null);

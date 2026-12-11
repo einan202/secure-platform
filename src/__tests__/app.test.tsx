@@ -89,6 +89,71 @@ describe("access", () => {
   });
 });
 
+describe("temporary password", () => {
+  const temporary = { ...user("viewer"), mustChangePassword: true };
+  const fill = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("shows only the new password form, then the app after the change", async () => {
+    localStorage.setItem("token", "t");
+    fakeApi({
+      "GET /api/auth/me": [200, temporary],
+      "POST /api/auth/change-password": [200, { token: "t2", user: user("viewer") }],
+      "GET /api/events": [200, [event]],
+    });
+    open("/events");
+    expect(await screen.findByRole("button", { name: "Set password" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    fill("Current password", "Temp#12345");
+    fill("New password", "Chosen#456");
+    fill("Repeat new password", "Chosen#456");
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(await screen.findByText("Security Events")).toBeTruthy();
+    expect(localStorage.getItem("token")).toBe("t2");
+  });
+
+  it.each([
+    ["a weak password", "abc", "Your new password does not meet all the requirements yet."],
+    ["the temporary one again", "Temp#12345", "Choose a password that differs from the temporary one."],
+  ])("explains %s without sending it", async (_, next, message) => {
+    localStorage.setItem("token", "t");
+    const fetchMock = fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    fill("Current password", "Temp#12345");
+    fill("New password", next);
+    fill("Repeat new password", next);
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(screen.getByRole("alert").textContent).toBe(message);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("ticks off each requirement as it is typed", async () => {
+    localStorage.setItem("token", "t");
+    fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    expect(screen.getAllByText("(missing)")).toHaveLength(5);
+    fill("New password", "abc");
+    expect(screen.getAllByText("(missing)")).toHaveLength(4);
+    fill("New password", "Chosen#456");
+    expect(screen.getAllByText("(done)")).toHaveLength(5);
+  });
+
+  it("does not send anything when the two new passwords differ", async () => {
+    localStorage.setItem("token", "t");
+    const fetchMock = fakeApi({ "GET /api/auth/me": [200, temporary] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    fill("Current password", "Temp#12345");
+    fill("New password", "Chosen#456");
+    fill("Repeat new password", "Chosen#457");
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(screen.getByRole("alert").textContent).toBe("The new passwords do not match.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("markup in data is shown as text", () => {
   it("in an event description", async () => {
     signedInAs("analyst");

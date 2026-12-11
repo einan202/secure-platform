@@ -14,7 +14,7 @@ import pytest
 USER_FIELDS = {"id", "email", "role", "status"}
 EVENT_FIELDS = {"id", "timestamp", "severity", "title", "description",
                 "assetHostname", "assetIp", "sourceIp", "tags", "userId"}
-PASSWORD = "Live#Test123"
+TEMPORARY, PASSWORD = "Temp#Live123", "Live#Test123"
 
 
 class PatientClient(httpx.Client):
@@ -50,8 +50,11 @@ def admin(api):
 @pytest.fixture
 def temp_user(api, admin):
     email = f"live-{uuid.uuid4().hex[:8]}@penguwave.io"
-    response = api.post("/api/users", headers=admin, json={"email": email, "password": PASSWORD, "role": "viewer"})
+    response = api.post("/api/users", headers=admin, json={"email": email, "password": TEMPORARY, "role": "viewer"})
     assert response.status_code == 201, response.text
+    changed = api.post("/api/auth/change-password", headers=sign_in(api, email, TEMPORARY),
+                       json={"currentPassword": TEMPORARY, "newPassword": PASSWORD})
+    assert changed.status_code == 200, changed.text
     yield response.json()
     api.delete(f"/api/users/{response.json()['id']}", headers=admin)
 
@@ -120,3 +123,13 @@ def test_login_is_rate_limited(api, temp_user):
     # A different forged X-Forwarded-For each time must not avoid the limit.
     codes = [api.post("/api/auth/login", json=wrong, headers={"X-Forwarded-For": f"9.9.9.{n}"}).status_code for n in range(6)]
     assert codes == [401] * 5 + [429]
+
+
+def test_first_login_requires_a_new_password(api, admin, temp_user):
+    email = f"first-{uuid.uuid4().hex[:8]}@penguwave.io"
+    created = api.post("/api/users", headers=admin, json={"email": email, "password": TEMPORARY, "role": "viewer"})
+    try:
+        headers = sign_in(api, email, TEMPORARY)
+        assert api.get("/api/events", headers=headers).json() == {"error": "Password change required"}
+    finally:
+        api.delete(f"/api/users/{created.json()['id']}", headers=admin)

@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import ChangePassword from "./components/ChangePassword";
 import LoginModal from "./components/LoginModal";
 import WelcomeBanner from "./components/WelcomeBanner";
 import EventsPage from "./pages/EventsPage";
@@ -13,6 +14,8 @@ function App() {
   if (loading) return <p style={{ padding: 24 }}>Loading...</p>;
   // Signed-out visitors get the login form and nothing else. The API enforces the same.
   if (!user) return <LoginModal />;
+  // A temporary password allows nothing else. The API enforces the same.
+  if (user.mustChangePassword) return <ChangePassword />;
 
   return (
     <>

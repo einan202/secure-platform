@@ -24,6 +24,12 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(Text)
     # Raised on logout and status change; tokens carrying an older value are rejected.
     token_version: Mapped[int] = mapped_column(default=0)
+    # Set for admin-created accounts until the user chooses their own password.
+    must_change_password: Mapped[bool] = mapped_column(default=False)
+
+    @property
+    def mustChangePassword(self) -> bool:  # the name used in responses
+        return self.must_change_password
 
 
 class Event(Base):

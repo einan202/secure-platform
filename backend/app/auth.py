@@ -14,7 +14,7 @@ from .db import get_db
 from .models import User
 from .passwords import hash_password, needs_rehash, verify_password
 from .rate_limit import login_limiter
-from .schemas import LoginRequest, LoginResponse, UserOut
+from .schemas import ChangePasswordRequest, LoginRequest, LoginResponse, SessionUser
 
 ALGORITHM = "HS256"
 log = logging.getLogger("penguwave.security")
@@ -34,7 +34,7 @@ def create_token(user: User, now: datetime | None = None) -> str:
     return jwt.encode(claims, get_settings().jwt_secret.get_secret_value(), algorithm=ALGORITHM)
 
 
-def get_current_user(
+def get_signed_in_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
 ) -> User:
@@ -57,6 +57,13 @@ def get_current_user(
     return user
 
 
+def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
+    """Used by every protected route: a temporary password gives access to nothing."""
+    if user.must_change_password:
+        raise HTTPException(403, "Password change required")
+    return user
+
+
 def require_admin(user: User = Depends(get_current_user)) -> User:
     if user.role != "admin":
         log.warning("forbidden: user=%s is not admin", user.id)
@@ -64,7 +71,7 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, response_model_exclude_defaults=True)
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     settings = get_settings()
     # Counted before the password is checked, and for unknown emails too.
@@ -94,12 +101,38 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/logout")
-def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def logout(user: User = Depends(get_signed_in_user), db: Session = Depends(get_db)):
     user.token_version += 1
     db.commit()
     return {"message": "Logged out"}
 
 
-@router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
+@router.get("/me", response_model=SessionUser, response_model_exclude_defaults=True)
+def me(user: User = Depends(get_signed_in_user)):
     return user
+
+
+@router.post("/change-password", response_model=LoginResponse, response_model_exclude_defaults=True)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    user: User = Depends(get_signed_in_user),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    # A stolen token must not allow unlimited guessing of the current password.
+    key = (request.client.host if request.client else "", "change", user.id)
+    wait = login_limiter.acquire(key, settings.login_max_attempts, settings.login_window_seconds)
+    if wait:
+        raise HTTPException(429, "Too many attempts. Try again later.", {"Retry-After": str(wait)})
+    if not verify_password(body.currentPassword, user.password_hash):
+        log.warning("wrong current password on change: user=%s", user.id)
+        raise HTTPException(400, "Current password is incorrect")  # not 401: the session is still valid
+    login_limiter.reset(key)
+    if body.newPassword == body.currentPassword:
+        raise HTTPException(400, "The new password must be different from the current one")
+    user.password_hash = hash_password(body.newPassword)
+    user.must_change_password = False
+    user.token_version += 1  # ends every earlier session
+    db.commit()
+    return {"token": create_token(user), "user": user}

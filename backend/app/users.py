@@ -35,6 +35,7 @@ def create_user(body: CreateUserRequest, db: Session = Depends(get_db)):
         email=body.email,
         role=body.role,
         password_hash=hash_password(body.password),
+        must_change_password=True,  # the admin knows this password, so it is temporary
     )
     db.add(user)
     try:

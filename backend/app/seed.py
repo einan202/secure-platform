@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .config import Settings, get_settings
@@ -49,5 +49,9 @@ def seed(session: Session, settings: Settings) -> None:
 
 if __name__ == "__main__":
     Base.metadata.create_all(get_engine())
+    # create_all does not alter existing tables, and there is no migration tool.
+    with get_engine().begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false"))
     with Session(get_engine()) as db_session:
         seed(db_session, get_settings())

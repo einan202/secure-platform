@@ -54,7 +54,10 @@ def create_app() -> FastAPI:
         first = exc.errors()[0]
         field = ".".join(str(part) for part in first["loc"][1:] if isinstance(part, str))
         message = first["msg"].removeprefix("Value error, ")
-        return error(400, f"{field}: {message}" if field else message)
+        # Our own checks already read as sentences; the others need the field name.
+        if first["type"] == "value_error" or not field:
+            return error(400, message)
+        return error(400, f"{field}: {message}")
 
     @app.exception_handler(Exception)
     def unexpected_error(_: Request, exc: Exception):

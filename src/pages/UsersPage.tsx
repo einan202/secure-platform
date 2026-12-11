@@ -79,7 +79,7 @@ export default function UsersPage() {
               />
             </div>
             <div style={{ marginBottom: 8 }}>
-              <label>Password</label>
+              <label>Temporary password</label>
               <input
                 type="password"
                 minLength={8}

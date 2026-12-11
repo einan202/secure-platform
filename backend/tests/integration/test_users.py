@@ -51,11 +51,14 @@ def test_password_is_stored_only_as_a_hash(client, login):
     assert stored.startswith("$argon2id$") and NEW["password"] not in stored
 
 
-def test_created_user_can_log_in_and_sees_no_events(client, login):
+def test_new_user_sees_no_events_after_setting_a_password(client, login):
     response = client.post("/api/users", json=NEW, headers=login("admin"))
     assert response.status_code == 201
     token = client.post("/api/auth/login", json={"email": NEW["email"], "password": NEW["password"]}).json()["token"]
-    assert client.get("/api/events", headers={"Authorization": f"Bearer {token}"}).json() == []
+    changed = client.post("/api/auth/change-password", headers={"Authorization": f"Bearer {token}"},
+                          json={"currentPassword": NEW["password"], "newPassword": "Chosen#456"})
+    headers = {"Authorization": f"Bearer {changed.json()['token']}"}
+    assert client.get("/api/events", headers=headers).json() == []
 
 
 def test_duplicate_email_is_rejected_regardless_of_case(client, login):
@@ -123,3 +126,8 @@ def test_delete_ends_access_keeps_events_and_survives_a_restart(client, login):
         assert db.scalar(select(func.count()).where(Event.user_id.is_(None))) == 12
     events = client.get("/api/events", headers=admin).json()
     assert len(events) == 50
+
+
+def test_weak_password_message_has_no_field_name(client, login):
+    response = client.post("/api/users", json={**NEW, "password": "weak"}, headers=login("admin"))
+    assert response.json()["error"].startswith("Password must be 8-128 characters")

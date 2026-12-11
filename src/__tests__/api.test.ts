@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createUser, deleteUser, getEvent, getEvents, getMe, getUsers, login, logout, setUnauthorizedHandler, updateUser,
+  changePassword, createUser, deleteUser, getEvent, getEvents, getMe, getUsers, login, logout, setUnauthorizedHandler, updateUser,
 } from "../api";
 import { fakeApi } from "./fakeApi";
 
@@ -24,6 +24,7 @@ describe("api wrapper", () => {
   it.each([
     ["POST", "/api/auth/login", () => login("a@b.io", "pw"), { email: "a@b.io", password: "pw" }],
     ["POST", "/api/auth/logout", () => logout(), undefined],
+    ["POST", "/api/auth/change-password", () => changePassword("a", "b"), { currentPassword: "a", newPassword: "b" }],
     ["GET", "/api/auth/me", () => getMe(), undefined],
     ["GET", "/api/events", () => getEvents(), undefined],
     ["GET", "/api/events/evt-1", () => getEvent("evt-1"), undefined],

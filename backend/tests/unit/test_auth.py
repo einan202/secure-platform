@@ -1,5 +1,9 @@
 """app/auth.py: the authentication endpoints."""
 
+import pytest
+
+from app.passwords import hash_password
+
 
 def test_login_with_correct_password_returns_token_and_user(client):
     response = client.post("/api/auth/login", json={"email": "analyst@penguwave.io", "password": "Right#123"})
@@ -29,3 +33,18 @@ def test_me_returns_the_current_user(client, signed_in):
 
     assert client.get("/api/auth/me").json() == {
         "id": "usr-1", "email": "admin@penguwave.io", "role": "admin", "status": "active"}
+
+
+@pytest.mark.parametrize("current, new, status", [
+    ("Right#123", "Fresh#456", 200),
+    ("Wrong#123", "Fresh#456", 400),
+    ("Right#123", "weak", 400),
+    ("Right#123", "Right#123", 400),
+], ids=["accepted", "wrong-current", "weak-new", "same-as-current"])
+def test_change_password(client, signed_in, current, new, status):
+    user = signed_in("analyst")
+    user.password_hash = hash_password("Right#123")
+
+    response = client.post("/api/auth/change-password", json={"currentPassword": current, "newPassword": new})
+
+    assert response.status_code == status

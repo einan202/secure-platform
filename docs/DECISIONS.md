@@ -21,3 +21,5 @@
 | At most 30 failed logins per address in 5 minutes | Stops one client trying many emails; high enough not to block normal use |
 | nginx proxies the API and limits it to 120 requests a minute per address | Rejects floods before they reach the application; same API address as before |
 | nginx replaces `X-Forwarded-For`, and the API port is not published | The login limits see the real client address, which cannot be forged |
+| Admin-created users must change their password at first login; seeded users do not | The admin knows the temporary password; seeded passwords are random |
+| The existing `users` table gets the new column at startup | No migration tool, and existing users must be kept |

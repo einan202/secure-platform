@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_signed_in_user
 from app.db import get_db
 from app.main import app
 from app.models import Event, User
@@ -47,6 +47,7 @@ class FakeDB:
 def make_user():
     def _make(role="analyst", user_id="usr-2", password=None):
         return User(id=user_id, email=f"{role}@penguwave.io", role=role, status="active", token_version=0,
+                    must_change_password=False,
                     password_hash=hash_password(password) if password else "")
     return _make
 
@@ -77,6 +78,7 @@ def signed_in(db, make_user):
     def _signed_in(role):
         user = make_user(role=role, user_id="usr-1")
         app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_signed_in_user] = lambda: user
         return user
     return _signed_in
 

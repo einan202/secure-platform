@@ -57,12 +57,21 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export async function login(email: string, password: string) {
-  clearToken();
-  const data = await api<{ token: string; user: Pick<User, "id" | "email" | "role"> }>("/api/auth/login", "POST", { email, password });
+type Session = { token: string; user: Pick<User, "id" | "email" | "role"> & { mustChangePassword?: boolean } };
+
+async function startSession(path: string, body: unknown) {
+  const data = await api<Session>(path, "POST", body);
   localStorage.setItem(TOKEN_KEY, data.token);
   return data.user;
 }
+
+export function login(email: string, password: string) {
+  clearToken();
+  return startSession("/api/auth/login", { email, password });
+}
+
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  startSession("/api/auth/change-password", { currentPassword, newPassword });
 
 export async function logout() {
   try {

@@ -49,12 +49,24 @@ class UserOut(BaseModel):
     status: Status
 
 
+class ChangePasswordRequest(Request):
+    currentPassword: str = Field(min_length=1, max_length=MAX_LENGTH)
+    newPassword: Annotated[str, AfterValidator(check_strength)]
+
+
+class SessionUser(UserOut):
+    """The signed-in user. The flag is only in the response while it is true."""
+
+    mustChangePassword: bool = False
+
+
 class LoginUser(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
     email: str
     role: Role
+    mustChangePassword: bool = False
 
 
 class LoginResponse(BaseModel):

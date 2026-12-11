@@ -16,11 +16,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => setUser(await api.login(email, password));
+  const changePassword = async (current: string, next: string) =>
+    setUser(await api.changePassword(current, next));
   const logout = async () => {
     // The local session ends even if the server cannot be reached.
     await api.logout().catch(() => {});
     setUser(null);
   };
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, changePassword }}>{children}</AuthContext.Provider>;
 }

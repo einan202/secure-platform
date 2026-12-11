@@ -32,6 +32,7 @@ For frontend development with reload: `npm install && npm run dev` (http://local
 - Logout and disabling raise the user's token version, which rejects earlier tokens.
 - Every failed login gets the same message, and is logged without the password.
 - Failed logins are limited, see Rate limits.
+- A user created by an admin gets a temporary password and must set their own strong one at first login. Until then the API answers 403 to everything except me, logout and the change itself.
 - The API and the frontend send security headers, including a Content-Security-Policy.
 
 ## Authorization
@@ -57,6 +58,7 @@ To clear all counts: `docker compose restart backend frontend`.
 ## Differences from the API contract
 - Events include `userId`.
 - Added `GET /api/health`.
+- Added `POST /api/auth/change-password`; login and me include `mustChangePassword` only while it is true.
 
 ## Known gaps
 - The login limits are held in memory (one API process), and a restart clears them.
