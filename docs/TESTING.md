@@ -36,3 +36,24 @@ There are no browser end-to-end tests yet.
 
 ## Found by these tests
 An empty stored password hash could be verified with the internal dummy password. Fixed in `backend/app/passwords.py`, covered by `test_missing_or_corrupt_hash_never_verifies`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+| Job | What it runs |
+|---|---|
+| Backend tests | Unit and integration tests against a PostgreSQL service |
+| Frontend lint, tests and build | `npm run lint`, `npm test`, `npm run build` |
+| Security checks | `ruff` for real errors (unused or undefined names, syntax), `bandit` for medium and high findings, `pip-audit` on the Python packages, `npm audit` on the packages that ship (high and above) |
+| Full stack and live API tests | `./scripts/setup-env.sh`, `docker compose up`, then `docker compose run --rm live-tests` |
+
+To run the same checks locally, use the commands in the table at the top of this document, plus:
+
+```bash
+pip install ruff bandit pip-audit
+ruff check --select E4,E7,E9,F backend
+bandit -q -r backend/app -ll
+pip-audit -r backend/requirements.txt
+npm audit --omit=dev --audit-level=high
+```
