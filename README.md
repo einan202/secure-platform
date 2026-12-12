@@ -161,7 +161,8 @@ To clear all counts: `docker compose restart backend frontend`.
 - `data/mock_events.json` is sample data. Its IP addresses are mostly private or documentation addresses, but nine are public addresses, some of well-known services; none belong to this project.
 
 **Application and testing**
-- No browser end-to-end tests or automated CI checks.
+- No browser end-to-end tests.
+- The CI workflow pins its actions by version tag, not by commit hash, and does not check code formatting or types (see `docs/DECISIONS.md`).
 
 ## Production deployment (not performed)
 
