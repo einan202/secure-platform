@@ -45,13 +45,15 @@ An empty stored password hash could be verified with the internal dummy password
 |---|---|
 | Backend tests | Unit and integration tests against a PostgreSQL service |
 | Frontend lint, tests and build | `npm run lint`, `npm test`, `npm run build` |
-| Security checks | `ruff` for real errors (unused or undefined names, syntax), `bandit` for medium and high findings, `pip-audit` on the Python packages, `npm audit` on the packages that ship (high and above) |
+| Security checks (tool versions pinned) | `ruff` for real errors (unused or undefined names, syntax), `bandit` for medium and high findings, `pip-audit` on the Python packages, `npm audit` on the packages that ship (high and above) |
 | Full stack and live API tests | `./scripts/setup-env.sh`, `docker compose up`, then `docker compose run --rm live-tests` |
+
+`main` is protected on GitHub: a pull request can only merge when these four jobs pass. The repository owner can still push to `main` directly, and force-pushes and deletion of `main` are blocked.
 
 To run the same checks locally, use the commands in the table at the top of this document, plus:
 
 ```bash
-pip install ruff bandit pip-audit
+pip install ruff==0.17.7 bandit==1.9.4 pip-audit==2.10.1
 ruff check --select E4,E7,E9,F backend
 bandit -q -r backend/app -ll
 pip-audit -r backend/requirements.txt

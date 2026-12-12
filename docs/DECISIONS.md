@@ -30,6 +30,8 @@
 | A failed login logs the email only if it looks like one | The field sometimes holds a password pasted by mistake |
 | CI runs tests, lint, a security scan and the full stack on every push and pull request | Catches regressions and known-vulnerable packages before they reach `main` |
 | CI lint only checks for real errors (`ruff` rules E4, E7, E9, F), not formatting, import order or types | The default rules flag FastAPI's normal `Depends(...)` pattern and would rewrite 23 files; `mypy` reports 9 findings, mostly false alarms about the settings class. Both can be added after a cleanup |
+| `main` is protected: the four CI jobs must pass before a pull request merges; force-pushes and deleting `main` are blocked; the repository owner can still push directly | Makes CI a gate, not just a signal, without blocking the owner's own workflow. To rewrite history later (for example to remove an email address), protection has to be lifted temporarily |
+| CI tools (`ruff`, `bandit`, `pip-audit`) are pinned to exact versions | A new release cannot change what CI checks or break it without a commit |
 | CI actions are pinned by version tag (`@v4`, `@v5`), not by commit hash | Simpler to maintain; a production setup should pin hashes |
 
 ## Roles and permissions
