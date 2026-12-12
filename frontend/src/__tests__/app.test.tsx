@@ -267,6 +267,33 @@ describe("events table controls", () => {
   });
 });
 
+describe("error messages go away once the user edits a field", () => {
+  it("on the sign-in form", async () => {
+    fakeApi({ "POST /api/auth/login": [401, { error: "Invalid email or password" }] });
+    open("/events");
+    fireEvent.change(screen.getByPlaceholderText("you@company.com"), { target: { value: "a@b.io" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "Right#123" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("on the new-password screen", async () => {
+    localStorage.setItem("token", "t");
+    fakeApi({ "GET /api/auth/me": [200, { ...user("viewer"), mustChangePassword: true }] });
+    open("/events");
+    await screen.findByRole("button", { name: "Set password" });
+    for (const [label, value] of [["Current password", "Temp#12345"], ["New password", "abc"], ["Repeat new password", "abc"]]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(screen.getByRole("alert").textContent).toContain("does not meet all the requirements");
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "Chosen#456" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("rate limit and server errors", () => {
   const blocked = "Too many login attempts. Try again later.";
 

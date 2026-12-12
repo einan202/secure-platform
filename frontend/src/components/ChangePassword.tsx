@@ -44,7 +44,10 @@ export default function ChangePassword() {
         maxLength={128}
         autoComplete={autoComplete}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setError(""); // an old message must not stay next to a corrected field
+        }}
       />
     </label>
   );
