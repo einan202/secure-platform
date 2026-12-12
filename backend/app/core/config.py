@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     login_window_seconds: int = 300
     login_ip_max_attempts: int = 30
     enable_docs: bool = False
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    log_format: Literal["json", "text"] = "json"  # json for containers, text for reading in a terminal
 
     @property
     def database_url(self) -> URL:
