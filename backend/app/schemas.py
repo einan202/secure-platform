@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 
-from .passwords import MAX_LENGTH, check_strength
+from .services.passwords import MAX_LENGTH, check_strength
 
 Role = Literal["admin", "analyst", "viewer"]
 Status = Literal["active", "disabled"]

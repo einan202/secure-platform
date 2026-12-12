@@ -7,11 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .auth import require_admin
-from .db import get_db
-from .models import User
-from .passwords import hash_password
-from .schemas import CreateUserRequest, UpdateUserRequest, UserOut
+from ..core.db import get_db
+from ..models import User
+from ..schemas import CreateUserRequest, UpdateUserRequest, UserOut
+from ..services.passwords import hash_password
+from .deps import require_admin
 
 router = APIRouter(prefix="/api/users", dependencies=[Depends(require_admin)])
 

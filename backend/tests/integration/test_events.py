@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config import get_settings
+from app.core.config import get_settings
 
 RAW = json.loads(Path(get_settings().events_file).read_text())
 
@@ -53,7 +53,7 @@ def test_events_match_the_source_data_field_for_field(client, login):
 
 def test_seeding_twice_does_not_duplicate(client, login):
     from sqlalchemy.orm import Session
-    from app.db import get_engine
+    from app.core.db import get_engine
     from app.seed import seed
     with Session(get_engine()) as db:
         seed(db, get_settings())

@@ -7,10 +7,10 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from .config import Settings, get_settings
-from .db import get_engine
+from .core.config import Settings, get_settings
+from .core.db import get_engine
 from .models import Base, Event, User
-from .passwords import check_strength, hash_password
+from .services.passwords import check_strength, hash_password
 
 
 def seed(session: Session, settings: Settings) -> None:

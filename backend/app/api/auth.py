@@ -1,76 +1,24 @@
-"""Everything about identity: tokens, the current user, and the auth endpoints."""
+"""The authentication endpoints: login, logout, who am I, and the password change."""
 
 import logging
 import re
-from datetime import datetime, timedelta, timezone
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import get_settings
-from .db import get_db
-from .models import User
-from .passwords import hash_password, needs_rehash, verify_password
-from .rate_limit import login_limiter
-from .schemas import ChangePasswordRequest, LoginRequest, LoginResponse, SessionUser
+from ..core.config import get_settings
+from ..core.db import get_db
+from ..models import User
+from ..schemas import ChangePasswordRequest, LoginRequest, LoginResponse, SessionUser
+from ..services.passwords import hash_password, needs_rehash, verify_password
+from ..services.rate_limit import login_limiter
+from ..services.tokens import create_token
+from .deps import get_signed_in_user
 
-ALGORITHM = "HS256"
 EMAIL_SHAPE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}")
 log = logging.getLogger("penguwave.security")
 router = APIRouter(prefix="/api/auth")
-bearer = HTTPBearer(auto_error=False)
-
-
-def create_token(user: User, now: datetime | None = None) -> str:
-    now = now or datetime.now(timezone.utc)
-    claims = {
-        "sub": user.id,
-        "role": user.role,
-        "ver": user.token_version,
-        "iat": now,
-        "exp": now + timedelta(minutes=get_settings().token_minutes),
-    }
-    return jwt.encode(claims, get_settings().jwt_secret.get_secret_value(), algorithm=ALGORITHM)
-
-
-def get_signed_in_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    unauthenticated = HTTPException(401, "Authentication required")
-    if credentials is None:
-        raise unauthenticated
-    try:
-        claims = jwt.decode(
-            credentials.credentials,
-            get_settings().jwt_secret.get_secret_value(),
-            algorithms=[ALGORITHM],
-            options={"require": ["sub", "exp", "ver"]},
-        )
-    except jwt.InvalidTokenError:
-        raise unauthenticated
-    # Reloaded on every request: disabling, deleting or demoting applies at once.
-    user = db.get(User, claims["sub"])
-    if user is None or user.status != "active" or user.token_version != claims["ver"]:
-        raise unauthenticated
-    return user
-
-
-def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
-    """Used by every protected route: a temporary password gives access to nothing."""
-    if user.must_change_password:
-        raise HTTPException(403, "Password change required")
-    return user
-
-
-def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role != "admin":
-        log.warning("forbidden: user=%s is not admin", user.id)
-        raise HTTPException(403, "Forbidden")
-    return user
 
 
 def loggable(email: str) -> str:

@@ -5,12 +5,12 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth import get_current_user, get_signed_in_user
-from app.db import get_db
+from app.api.deps import get_current_user, get_signed_in_user
+from app.core.db import get_db
 from app.main import app
 from app.models import Event, User
-from app.passwords import hash_password
-from app.rate_limit import login_limiter
+from app.services.passwords import hash_password
+from app.services.rate_limit import login_limiter
 
 
 class Rows(list):

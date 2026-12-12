@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.rate_limit import RateLimiter
+from app.services.rate_limit import RateLimiter
 
 
 @pytest.fixture

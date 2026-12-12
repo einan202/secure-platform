@@ -6,10 +6,10 @@ import jwt
 import pytest
 from sqlalchemy.orm import Session
 
-from app.auth import create_token
-from app.db import get_engine
+from app.services.tokens import create_token
+from app.core.db import get_engine
 from app.models import User
-from app.rate_limit import login_limiter
+from app.services.rate_limit import login_limiter
 
 
 def attempt(client, email, password):
