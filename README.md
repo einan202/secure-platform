@@ -158,7 +158,7 @@ A request produces one line, for example:
 
 - **Request id:** nginx creates one per request and the API returns it in the `X-Request-ID` header. Every line a request produces carries it, including security warnings such as a failed login, so they can be found together. An id sent by a caller is only accepted if it is short and plain.
 - **Levels:** server errors are `ERROR` and include the traceback in the log, never in the response. Health checks are only logged at `DEBUG`.
-- **Never logged:** passwords, tokens, request bodies, headers or query strings. A failed login logs the email only if it looks like one. Control characters in a path are escaped, so a request cannot forge a log line.
+- **Never logged:** passwords, tokens, request bodies, headers or query strings, and the values of database queries (they are removed from database error messages). A failed login logs the email only if it looks like one. Control characters in a path are escaped, so a request cannot forge a log line.
 - **`LOG_FORMAT=text`** gives readable lines for local development; the same fields follow the message as `key=value`.
 - **Startup:** the API reports its settings, and the seed step reports how many users and events it added.
 
