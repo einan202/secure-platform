@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   changePassword, createUser, deleteUser, getEvent, getEvents, getMe, getUsers, login, logout, setUnauthorizedHandler, updateUser,
-} from "../api";
+} from "../services/api";
 import { fakeApi } from "./fakeApi";
 
 describe("api wrapper", () => {

@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.passwords import MAX_LENGTH, check_strength, hash_password, verify_password
+from app.services.passwords import MAX_LENGTH, check_strength, hash_password, verify_password
 
 
 @pytest.mark.parametrize("password", [

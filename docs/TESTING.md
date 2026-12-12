@@ -5,7 +5,7 @@
 | Backend unit | Password rule, hashing, and every contract endpoint with a fake database | `docker compose run --rm --build backend-tests pytest tests/unit -v -p no:cacheprovider` |
 | Backend unit + integration | The above plus the API against PostgreSQL | `docker compose run --rm --build backend-tests` |
 | Live API calls | Real HTTP requests to the running API through nginx, one test per contract endpoint | `docker compose run --rm --build live-tests` |
-| Frontend (npm) | API wrapper, route guards, role and status changes, markup shown as text | `npm test` |
+| Frontend (npm) | API wrapper, route guards, role and status changes, markup shown as text | `cd frontend && npm test` |
 
 Run `./scripts/setup-env.sh` once first. Integration tests use their own database, `penguwave_test`, and refuse to drop tables anywhere else.
 Live tests use the real database and delete the temporary user they create. They need the seeded admin password to be unchanged.
@@ -35,7 +35,7 @@ There are no browser end-to-end tests yet.
 | Frontend | Signed out on every route; rejected stored token; non-admin on `/users`; missing `VITE_API_URL`; timeout; offline logout; non-JSON error; markup in description and search |
 
 ## Found by these tests
-An empty stored password hash could be verified with the internal dummy password. Fixed in `backend/app/passwords.py`, covered by `test_missing_or_corrupt_hash_never_verifies`.
+An empty stored password hash could be verified with the internal dummy password. Fixed in `backend/app/services/passwords.py`, covered by `test_missing_or_corrupt_hash_never_verifies`.
 
 ## Continuous integration
 
@@ -57,5 +57,5 @@ pip install ruff==0.17.7 bandit==1.9.4 pip-audit==2.10.1
 ruff check --select E4,E7,E9,F backend
 bandit -q -r backend/app -ll
 pip-audit -r backend/requirements.txt
-npm audit --omit=dev --audit-level=high
+(cd frontend && npm audit --omit=dev --audit-level=high)
 ```

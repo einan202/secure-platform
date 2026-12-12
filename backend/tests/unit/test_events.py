@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.events import visible_to
+from app.api.events import visible_to
 
 CONTRACT_EVENT = {
     "id": "evt-1", "timestamp": "2025-02-18T14:32:01Z", "severity": "HIGH", "title": "t", "description": "d",

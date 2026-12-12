@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { User } from "./types";
+import { User } from "../types";
 
 // What login returns; /api/auth/me adds status.
 export type SessionUser = Pick<User, "id" | "email" | "role"> & { mustChangePassword?: boolean };

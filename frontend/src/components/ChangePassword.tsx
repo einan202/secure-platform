@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "../useAuth";
+import { useAuth } from "../hooks/useAuth";
 import { CheckIcon, DotIcon, LogoIcon, LogoutIcon } from "./Icons";
 
 // Mirrors the server's rule, which stays the one that decides.
@@ -44,7 +44,10 @@ export default function ChangePassword() {
         maxLength={128}
         autoComplete={autoComplete}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setError(""); // an old message must not stay next to a corrected field
+        }}
       />
     </label>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createUser, deleteUser, getUsers, updateUser } from "../api";
+import { createUser, deleteUser, getUsers, updateUser } from "../services/api";
 import Avatar from "../components/Avatar";
 import { PlusIcon, TrashIcon } from "../components/Icons";
 import { User } from "../types";

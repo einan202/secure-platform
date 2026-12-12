@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { useAuth } from "../useAuth";
+import { useAuth } from "../hooks/useAuth";
 import Avatar from "./Avatar";
 import { EventsIcon, LogoIcon, LogoutIcon, UsersIcon } from "./Icons";
 

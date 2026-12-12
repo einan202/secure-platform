@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.passwords import hash_password
+from app.services.passwords import hash_password
 
 
 def test_login_with_correct_password_returns_token_and_user(client):

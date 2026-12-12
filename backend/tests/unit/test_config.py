@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy.engine import make_url
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 def settings_with(password: str) -> Settings:

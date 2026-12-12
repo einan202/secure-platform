@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
-from app.db import get_engine
+from app.core.config import get_settings
+from app.core.db import get_engine
 from app.main import app
 from app.models import Base
-from app.rate_limit import login_limiter
+from app.services.rate_limit import login_limiter
 from app.seed import seed
 from tests.conftest import ADMIN_DATABASE_URL, TEST_DATABASE
 

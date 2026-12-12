@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "../useAuth";
+import { useAuth } from "../hooks/useAuth";
 import { LogoIcon } from "./Icons";
 
 export default function LoginModal() {
@@ -41,7 +41,10 @@ export default function LoginModal() {
               required
               autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError("");
+              }}
               placeholder="you@company.com"
             />
           </label>
@@ -53,7 +56,10 @@ export default function LoginModal() {
               required
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
               placeholder="••••••••"
             />
           </label>

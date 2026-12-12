@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.events import without_ips
+from app.services.ip_masking import without_ips
 
 
 @pytest.mark.parametrize("text, expected", [
