@@ -25,6 +25,9 @@ There are no browser end-to-end tests yet.
 | IP masking | Standard, defanged, IPv6, IPv4 inside IPv6 and hex forms are hidden; times, MAC addresses, version numbers, ports in URLs and bare decimals are left alone |
 | Database settings | Passwords with `@ / : # ? % space` reach the driver unchanged |
 | Logs | A failed login logs an email but never other text typed in the field |
+| Logging | One JSON line per event, escaped line breaks, request id only while a request runs, an extra field cannot replace the level, exceptions stay on one line, text format cannot forge a line, setup can run twice, bad `LOG_LEVEL` or `LOG_FORMAT` stops startup |
+| Request log | One line per request with method, path, status, duration and client; health only at `DEBUG`; unsafe request ids replaced; no query string, header or body in the log; a raw path with a line break is escaped; security warnings share the request id; a 500 is logged with its traceback and the client sees only the generic error |
+| Database errors | The error text of a failing query has no parameter values (emails, password hashes) but still says what failed, also in the logged traceback |
 | Viewer restrictions | No IP in any viewer response, including inside text, ports and ranges; version numbers kept; promotion applies at once; no IPs, raw data or export on screen |
 | First login | Every other route refused, also for a new admin; weak or unchanged password; wrong current password limited; old token and temporary password stop working; seeded users not forced |
 | Admin only | Every user route without a token (401) and as analyst or viewer (403); self-promotion |

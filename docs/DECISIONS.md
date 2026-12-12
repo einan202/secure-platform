@@ -34,6 +34,13 @@
 | CI tools (`ruff`, `bandit`, `pip-audit`) are pinned to exact versions | A new release cannot change what CI checks or break it without a commit |
 | CI actions are pinned by version tag (`@v4`, `@v5`), not by commit hash | Simpler to maintain; a production setup should pin hashes |
 | Project layout: `frontend/` and `backend/` at the top, folders by purpose inside (`components`, `pages`, `services`, `hooks`; `api`, `services`, `core`) | Follows common full-stack structure, keeps routes, logic and settings apart, and separates what is built into the frontend image from the rest. The single `.env` stays in the repository root, and Vite reads it from there |
+| Logs go to standard output as one JSON object per line (`LOG_FORMAT=json`), with a readable `text` option | Container platforms collect stdout, and JSON lines can be searched by field |
+| Every request gets an id, created by nginx and returned in `X-Request-ID`; the API only accepts a caller's id if it is short and plain | Lines from one request, including security warnings, can be found together, and a caller cannot forge or flood the log |
+| The request log records method, raw path, status, duration and client, and never the query string, headers or body | Tokens and passwords can appear in those, and they must not reach the logs |
+| The raw path is logged with control characters escaped, not `request.url.path` | `request.url.path` silently drops line breaks, which would hide a probe |
+| uvicorn's access log is switched off (`--no-access-log`) and replaced by the request log; uvicorn's other messages use the same format | One format instead of two, and the access line gains timing and the request id |
+| The traceback of an unexpected error is logged by the request middleware, not the error handler | The middleware knows the request id; the client still only sees the generic error |
+| The database engine hides query parameters in error messages (`hide_parameters=True`) | An unexpected database error is logged with its traceback, and SQLAlchemy would otherwise include the query's values: emails and, on user creation or a password change, the password hash |
 
 ## Roles and permissions
 

@@ -8,8 +8,9 @@ from starlette.exceptions import HTTPException
 
 from .api import auth, events, users
 from .core.config import get_settings
+from .core.logging_config import setup_logging
+from .core.request_logging import request_logging
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("penguwave")
 
 
@@ -19,7 +20,17 @@ def error(status: int, message: str, headers=None) -> JSONResponse:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    setup_logging(settings.log_level, settings.log_format)
     docs = settings.enable_docs
+    log.info(
+        "api configured",
+        extra={
+            "docs_enabled": docs,
+            "log_level": settings.log_level,
+            "log_format": settings.log_format,
+            "token_minutes": settings.token_minutes,
+        },
+    )
     app = FastAPI(
         title="PenguWave API",
         docs_url="/docs" if docs else None,
@@ -44,6 +55,9 @@ def create_app() -> FastAPI:
             response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
         return response
 
+    # Added last, so it is outermost: the request id exists for everything inside it.
+    app.middleware("http")(request_logging)
+
     @app.exception_handler(HTTPException)
     def http_error(_: Request, exc: HTTPException):
         return error(exc.status_code, exc.detail, exc.headers)
@@ -61,7 +75,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     def unexpected_error(_: Request, exc: Exception):
-        log.error("unhandled error", exc_info=exc)
+        # The traceback is logged by the request logging middleware, which knows the request id.
         return error(500, "Server error")
 
     @app.get("/api/health")

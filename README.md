@@ -21,7 +21,7 @@ backend/                    FastAPI app
   app/
     api/                    routes (auth, users, events) and deps.py, the checks every route relies on
     services/               logic without HTTP: passwords, tokens, rate limit, IP masking
-    core/                   settings and the database connection
+    core/                   settings, the database connection, logging
     models.py  schemas.py  seed.py  main.py
   tests/                    unit, integration and live HTTP tests
   Dockerfile  requirements*.txt
@@ -77,6 +77,7 @@ Set in `.env`, which `./scripts/setup-env.sh` creates from `.env.example` and ne
 | `FRONTEND_PORT`, `BACKEND_PORT` | no | Default 8088 and 3001. Changing the API port also needs `VITE_API_URL`; changing the web port also needs `CORS_ORIGINS` |
 | `LOGIN_MAX_ATTEMPTS`, `LOGIN_IP_MAX_ATTEMPTS`, `LOGIN_WINDOW_SECONDS` | no | Login limits, see [Rate limits](#rate-limits) |
 | `ENABLE_DOCS` | no | Default `false`; `true` serves the interactive API docs |
+| `LOG_LEVEL`, `LOG_FORMAT` | no | Default `INFO` and `json`. Level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. Format: `json` (one object per line, for containers) or `text` (readable in a terminal). Anything else stops the backend at startup |
 
 Keep your `.env` while you keep the database:
 - A changed `POSTGRES_PASSWORD` is applied at the next start.
@@ -140,6 +141,27 @@ Users can neither read other users' data nor perform actions their role does not
 - **IP addresses:** a viewer's events have no `assetIp` or `sourceIp`, and addresses inside text read `[IP hidden]`. This covers IPv4 (also written `203[.]0[.]113[.]9`), IPv6 and `0x` hex forms; bare decimal numbers are not recognised.
 - **Raw event data and download** are hidden from viewers by the frontend only. A viewer can still read their own events from the API, which contain no IP addresses.
 
+## Logs
+
+The backend writes one event per line to its standard output, as JSON by default, so a container platform can collect and search them:
+
+```bash
+docker compose logs -f backend                      # follow the API's logs
+docker compose logs backend --no-log-prefix | grep '"status": 401'
+```
+
+A request produces one line, for example:
+
+```json
+{"time": "2026-12-12T17:06:05.153+00:00", "level": "INFO", "logger": "penguwave.request", "message": "request", "request_id": "449a82301b69893d845c5946a8832b1f", "method": "GET", "path": "/api/events", "status": 200, "duration_ms": 8.1, "client": "172.26.0.1"}
+```
+
+- **Request id:** nginx creates one per request and the API returns it in the `X-Request-ID` header. Every line a request produces carries it, including security warnings such as a failed login, so they can be found together. An id sent by a caller is only accepted if it is short and plain.
+- **Levels:** server errors are `ERROR` and include the traceback in the log, never in the response. Health checks are only logged at `DEBUG`.
+- **Never logged:** passwords, tokens, request bodies, headers or query strings, and the values of database queries (they are removed from database error messages). A failed login logs the email only if it looks like one. Control characters in a path are escaped, so a request cannot forge a log line.
+- **`LOG_FORMAT=text`** gives readable lines for local development; the same fields follow the message as `key=value`.
+- **Startup:** the API reports its settings, and the seed step reports how many users and events it added.
+
 ## Rate limits
 
 | Limit | Where | Value | Answer |
@@ -182,6 +204,7 @@ To clear all counts: `docker compose restart backend frontend`.
 - Secrets reach the containers as environment variables, not as Docker secrets.
 - The API connects to PostgreSQL as the database owner.
 - No migration tool, backups or audit trail.
+- Logs go to the container's output only. Collecting, keeping and alerting on them is left to the platform.
 - Admins and analysts see IP addresses as stored. Replacing them with server names (see `THREATS.md`) is a planned improvement.
 - Raw event data and download are hidden from viewers on screen only.
 - `data/mock_events.json` is sample data. Its IP addresses are mostly private or documentation addresses, but nine are public addresses, some of well-known services; none belong to this project.
