@@ -67,8 +67,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-        env:
-          VITE_API_URL: http://localhost:3001
 
   security:
     name: Security checks
@@ -82,7 +80,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pip install ruff bandit pip-audit
+      # Pinned, so a new release cannot change what CI checks without a commit here.
+      - run: pip install ruff==0.17.7 bandit==1.9.4 pip-audit==2.10.1
       - name: Lint for real errors (unused or undefined names, syntax)
         run: ruff check --select E4,E7,E9,F backend
       - name: Static security scan, medium and high findings
