@@ -2,7 +2,7 @@
 
 What we found when reading the starter repository, before any change. Line numbers refer to the starter commit `eb162dc` ("Initial commit"). The review was done by reading the code, the mock data and `docs/api_contract.md`; the starter application was not run.
 
-The starter is a React + Vite frontend with 3 pages (events, users, 404), a login modal, 50 mock events and an API contract, but **no backend**. Nothing in the frontend actually talks to an API.
+File paths and line numbers in the **Where** columns are those of the starter, before the project was reorganized into `frontend/` and `backend/`. The starter is a React + Vite frontend with 3 pages (events, users, 404), a login modal, 50 mock events and an API contract, but **no backend**. Nothing in the frontend actually talks to an API.
 
 ## Summary
 
@@ -42,7 +42,7 @@ Each finding has a status. **Fixed** means it is solved in the current code (see
 
 | # | Where | Problem | Status |
 |---|---|---|---|
-| 15 | `src/api.ts` | The whole API client is **never imported**; `LoginModal` makes its own `fetch` | Fixed: every call goes through `src/api.ts` |
+| 15 | `src/api.ts` | The whole API client is **never imported**; `LoginModal` makes its own `fetch` | Fixed: every call goes through `frontend/src/services/api.ts` |
 | 16 | `src/api.ts:1`, `src/components/LoginModal.tsx:16` | The API address `http://localhost:3001` is hardcoded in two places | Fixed: `VITE_API_URL` from `.env` |
 | 17 | `src/pages/UsersPage.tsx:68` | The new-user password field is `type="text"` (visible while typing), with no strength rule | Fixed: hidden input, strong-password rule, temporary password changed at first login |
 | 18 | `src/pages/UsersPage.tsx:113-120` | Delete is a link (`href="#"`) with no confirmation | Fixed: a button with a confirmation step |

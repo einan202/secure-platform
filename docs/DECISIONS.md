@@ -33,6 +33,7 @@
 | `main` is protected: the four CI jobs must pass before a pull request merges; force-pushes and deleting `main` are blocked; the repository owner can still push directly | Makes CI a gate, not just a signal, without blocking the owner's own workflow. To rewrite history later (for example to remove an email address), protection has to be lifted temporarily |
 | CI tools (`ruff`, `bandit`, `pip-audit`) are pinned to exact versions | A new release cannot change what CI checks or break it without a commit |
 | CI actions are pinned by version tag (`@v4`, `@v5`), not by commit hash | Simpler to maintain; a production setup should pin hashes |
+| Project layout: `frontend/` and `backend/` at the top, folders by purpose inside (`components`, `pages`, `services`, `hooks`; `api`, `services`, `core`) | Follows common full-stack structure, keeps routes, logic and settings apart, and separates what is built into the frontend image from the rest. The single `.env` stays in the repository root, and Vite reads it from there |
 
 ## Roles and permissions
 

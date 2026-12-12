@@ -5,6 +5,32 @@ This is the proof of concept: see **Known gaps** before using it for anything re
 
 Related documents: [threats](THREATS.md), [analysis of the initial code](ANALYSIS_INITIAL_CODE.md), [decisions](docs/DECISIONS.md), [testing](docs/TESTING.md), [API contract](docs/api_contract.md).
 
+## Project structure
+
+```
+frontend/                   React + Vite app, and the nginx image that serves it
+  src/
+    components/             reusable pieces: navigation, sign-in and password screens, icons
+    pages/                  one file per screen: events, users, not found
+    services/api.ts         every call to the backend, in one place
+    hooks/  context/        sign-in state (useAuth, AuthProvider)
+    assets/                 styles
+    __tests__/              frontend tests
+  Dockerfile  nginx.conf.template
+backend/                    FastAPI app
+  app/
+    api/                    routes (auth, users, events) and deps.py, the checks every route relies on
+    services/               logic without HTTP: passwords, tokens, rate limit, IP masking
+    core/                   settings and the database connection
+    models.py  schemas.py  seed.py  main.py
+  tests/                    unit, integration and live HTTP tests
+  Dockerfile  requirements*.txt
+data/                       the provided mock events
+docs/                       API contract, decisions, testing
+scripts/                    setup-env.sh, check-rate-limits.sh
+docker-compose.yml  .env.example  .github/workflows/ci.yml
+```
+
 ## Run
 
 ### Prerequisites
@@ -58,7 +84,7 @@ Keep your `.env` while you keep the database:
 - If `.env` is lost, the setup script refuses to create new values over an existing database.
 - Seed passwords only apply to an empty database.
 
-For frontend development with reload: `npm install && npm run dev` (http://localhost:5173), with the containers running. Tests are described in [docs/TESTING.md](docs/TESTING.md).
+For frontend development with reload: `cd frontend && npm install && npm run dev` (http://localhost:5173), with the containers running. Tests are described in [docs/TESTING.md](docs/TESTING.md).
 
 ## Authentication
 
@@ -107,7 +133,7 @@ Users can neither read other users' data nor perform actions their role does not
 
 - **Identity comes only from the token**, which the server signs. Nothing in a request can change who the caller is or what role they have.
 - **The account is reloaded on every request**, so disabling, deleting or demoting a user applies at once.
-- **Every protected route declares its check** (`backend/app/auth.py`): signed in, password already changed, or admin. A test calls every route without a token and expects 401.
+- **Every protected route declares its check** (`backend/app/api/deps.py`): signed in, password already changed, or admin. A test calls every route without a token and expects 401.
 - **Other users' events:** queries filter by owner in the database. Asking for another user's event returns 404, the same as a missing one, so IDs cannot be probed.
 - **User management:** every `/api/users` route requires the admin role (403 otherwise), so no one can promote themselves.
 - **Admin accounts:** admins cannot delete, disable or change the role of their own account.
@@ -124,7 +150,7 @@ Users can neither read other users' data nor perform actions their role does not
 | All API requests per address | nginx | 120 a minute (2 a second), bursts of 40 | 429, `Retry-After` |
 | CORS preflight (`OPTIONS`) requests per address | nginx | 60 a minute, bursts of 20; browsers cache preflights, so normal use sends few | 429, `Retry-After` |
 
-Login values come from `LOGIN_*` in `.env`; the nginx values are in `nginx.conf.template`.
+Login values come from `LOGIN_*` in `.env`; the nginx values are in `frontend/nginx.conf.template`.
 
 To check the limits without blocking your own browser: `./scripts/check-rate-limits.sh`.
 It sends its requests from inside the backend container, which is counted as a different address.
