@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "../useAuth";
+import { useAuth } from "../hooks/useAuth";
 import { CheckIcon, DotIcon, LogoIcon, LogoutIcon } from "./Icons";
 
 // Mirrors the server's rule, which stays the one that decides.

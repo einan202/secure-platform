@@ -1,4 +1,4 @@
-import { SecurityEvent, User } from "./types";
+import { SecurityEvent, User } from "../types";
 
 const TOKEN_KEY = "token";
 const TIMEOUT_MS = 10_000;

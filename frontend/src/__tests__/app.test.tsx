@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import App from "../App";
-import { AuthProvider } from "../auth";
+import { AuthProvider } from "../context/AuthProvider";
 import { fakeApi } from "./fakeApi";
 
 const user = (role: string) => ({ id: "usr-1", email: `${role}@penguwave.io`, role, status: "active" });

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { getEvent, getEvents } from "../api";
+import { getEvent, getEvents } from "../services/api";
 import { CloseIcon, DownloadIcon, SearchIcon } from "../components/Icons";
 import { SecurityEvent } from "../types";
-import { useAuth } from "../useAuth";
+import { useAuth } from "../hooks/useAuth";
 
 const SEVERITY: Record<string, { label: string; key: string }> = {
   HIGH: { label: "High", key: "high" },

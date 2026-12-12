@@ -5,7 +5,7 @@ import LoginModal from "./components/LoginModal";
 import EventsPage from "./pages/EventsPage";
 import UsersPage from "./pages/UsersPage";
 import NotFound from "./pages/NotFound";
-import { useAuth } from "./useAuth";
+import { useAuth } from "./hooks/useAuth";
 
 function App() {
   const { user, loading } = useAuth();

@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
-import * as api from "./api";
-import { AuthContext, SessionUser } from "./useAuth";
+import * as api from "../services/api";
+import { AuthContext, SessionUser } from "../hooks/useAuth";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
