@@ -158,7 +158,7 @@ To clear all counts: `docker compose restart backend frontend`.
 - No migration tool, backups or audit trail.
 - Admins and analysts see IP addresses as stored. Replacing them with server names (see `THREATS.md`) is a planned improvement.
 - Raw event data and download are hidden from viewers on screen only.
-- `data/mock_events.json` contains IP addresses, so keep the repository private.
+- `data/mock_events.json` is sample data. Its IP addresses are mostly private or documentation addresses, but nine are public addresses, some of well-known services; none belong to this project.
 
 **Application and testing**
 - No browser end-to-end tests or automated CI checks.
